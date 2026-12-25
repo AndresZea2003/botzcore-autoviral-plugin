@@ -42,6 +42,8 @@
 		text = '';
 	}
 	const busy = $derived(!!bot && !!desk.doingOf(bot.id));
+	/** Con Intro o con el botón, que envía el formulario: mandar lo escrito o, si está en ello, pararlo. */
+	const send = () => (busy && bot ? void desk.hush(bot.id) : ask(text));
 </script>
 
 {#if bot}
@@ -67,10 +69,10 @@
 			</div>
 		{/if}
 		{#if trouble}<p class="late" role="status">{trouble}</p>{/if}
-		<form onsubmit={(event) => event.preventDefault()}>
+		<form onsubmit={(event) => (event.preventDefault(), send())}>
 			<footer>
 				{#key bot.id}<Buddies room={{ id: `estudio:${piece.id}`, bots: [bot.id], said: [] }} {presence} />{/key}
-				<div class="chat-entry"><Input {presence} bind:text {busy} longest={20000} faces={(id) => desk.bot(id)} onsend={() => (busy ? void desk.hush(bot.id) : ask(text))} placeholder="Pídele algo a {bot.name} sobre esta pieza…" /></div>
+				<div class="chat-entry"><Input {presence} bind:text {busy} longest={20000} faces={(id) => desk.bot(id)} onsend={send} placeholder="Pídele algo a {bot.name} sobre esta pieza…" /></div>
 			</footer>
 		</form>
 	</div>

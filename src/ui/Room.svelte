@@ -87,6 +87,8 @@
 		void desk.ask(room.id, words.trim()).then((did) => !did && !text && (text = words));
 		text = '';
 	}
+	/** Con Intro o con el botón, que envía el formulario: mandar lo escrito o, si está en ello, pararlo. */
+	const enter = () => (now ? void desk.hush(room.id) : send());
 
 	const optionsOf = $derived<Option[][]>([
 		[{ value: 'ajustes', label: `Ajustes de ${title}`, icon: Settings }],
@@ -168,12 +170,12 @@
 		</div>
 			{/snippet}
 		</Options>
-		<form onsubmit={(event) => event.preventDefault()}>
+		<form onsubmit={(event) => (event.preventDefault(), enter())}>
 			<!-- El pie y su clase son lo que busca la pintura de los bots (toss/splashes.ts) para seguir las esquinas del campo. -->
 			<footer>
 			<Buddies {room} {presence} />
 			<div class="chat-entry">
-			<Input {presence} bind:text bind:field busy={!!now} longest={20000} faces={(id) => desk.bot(id)} {face} onsend={() => (now ? void desk.hush(room.id) : send())} unable={bot?.here ? undefined : 'Este bot ya no está en botzcore.'} placeholder={`Escríbele a ${title}…`} />
+			<Input {presence} bind:text bind:field busy={!!now} longest={20000} faces={(id) => desk.bot(id)} {face} onsend={enter} unable={bot?.here ? undefined : 'Este bot ya no está en botzcore.'} placeholder={`Escríbele a ${title}…`} />
 			</div>
 			</footer>
 		</form>
