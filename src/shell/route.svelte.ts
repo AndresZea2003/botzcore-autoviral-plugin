@@ -10,6 +10,10 @@ class Route {
 	#kit?: Kit;
 	#base = '/plugin/autoviral';
 	url = $state.raw(new URL('/', home));
+	/** La dirección de verdad de la primera pantalla. */
+	get base(): string {
+		return this.#base;
+	}
 	/** De dónde se vino, si fue yendo hacia delante. */
 	before?: URL;
 

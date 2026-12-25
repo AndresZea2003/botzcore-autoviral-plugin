@@ -4,16 +4,18 @@
 	import { theme } from '@botzcore/ui/look';
 	import Check from '@lucide/svelte/icons/check';
 	import Database from '@lucide/svelte/icons/database';
+	import Download from '@lucide/svelte/icons/download';
 	import Palette from '@lucide/svelte/icons/palette';
 	import CircleUser from '@lucide/svelte/icons/circle-user';
 	import { mine } from '../desk/account.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { given, signIn } from '../shell/given.svelte';
+	import { install } from '../shell/install.svelte';
 	import { looks, wearing } from './looks.svelte';
 	import { shell } from './shell.svelte';
 
 	// La configuración, en el mismo diálogo que la de botzcore.
-	const sections = { cuenta: { name: 'Cuenta', icon: CircleUser }, aspecto: { name: 'Aspecto', icon: Palette }, datos: { name: 'Datos', icon: Database } };
+	const sections = { cuenta: { name: 'Cuenta', icon: CircleUser }, aspecto: { name: 'Aspecto', icon: Palette }, datos: { name: 'Datos', icon: Database }, app: { name: 'Aplicación', icon: Download } };
 
 	$effect(() => {
 		if (shell.settings) void mine.load();
@@ -36,7 +38,7 @@
 
 <SettingsDialog open={!!shell.settings} asked={shell.settings} first="aspecto" {sections} onclose={() => (shell.settings = undefined)}>
 	{#snippet title()}Configuración{/snippet}
-	{#snippet list(tab)}{@render tab('cuenta')}{@render tab('aspecto')}{@render tab('datos')}{/snippet}
+	{#snippet list(tab)}{@render tab('cuenta')}{@render tab('aspecto')}{@render tab('datos')}{@render tab('app')}{/snippet}
 	{#snippet panes()}
 		<Tabs.Content value="cuenta" class="settings-pane">
 			{#if mine.email}
@@ -103,6 +105,20 @@
 					<p class="label">Qué hace y qué no</p>
 					<p class="quiet">Tus bots son los de botzcore y contestan de verdad. {given.name} no entra en tus redes: publicar, contestar y mirar las cifras lo haces tú, y aquí lo anotas.</p>
 				</div>
+			</div>
+		</Tabs.Content>
+		<Tabs.Content value="app" class="settings-pane">
+			<div class="part">
+				<p class="label">{given.name} en su propia ventana</p>
+				{#if install.inside}
+					<p class="quiet">Ya estás en una aplicación. Si es la de botzcore, abre esta página en el navegador para instalar {given.name}.</p>
+				{:else if install.done}
+					<p class="quiet" role="status">Instalada. Búscala entre tus aplicaciones.</p>
+				{:else}
+					<p class="quiet">Con su icono, y se abre directo aquí.</p>
+					{#if install.ready}<div><Button look="primary" icon={Download} label="Instalar {given.name}" onclick={() => void install.ask()} /></div>
+					{:else}<p class="quiet">{install.how}</p>{/if}
+				{/if}
 			</div>
 		</Tabs.Content>
 	{/snippet}

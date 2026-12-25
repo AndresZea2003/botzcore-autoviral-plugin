@@ -6,6 +6,7 @@
 	import Fingerprint from '@lucide/svelte/icons/fingerprint';
 	import CircleUser from '@lucide/svelte/icons/circle-user';
 	import Palette from '@lucide/svelte/icons/palette';
+	import Download from '@lucide/svelte/icons/download';
 	import Database from '@lucide/svelte/icons/database';
 	import Plus from '@lucide/svelte/icons/plus';
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
@@ -15,6 +16,7 @@
 	import { nets, stageName } from '../desk/types';
 	import Face from '../ui/Face.svelte';
 	import NetMark from '../ui/NetMark.svelte';
+	import { install } from '../shell/install.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import Thumb from '../ui/Thumb.svelte';
 	import { at } from '../shell/route.svelte';
@@ -73,6 +75,7 @@
 				{@render way('Cuenta', CircleUser, () => (shell.settings = 'cuenta'))}
 				{@render way('Aspecto', Palette, () => (shell.settings = 'aspecto'))}
 				{@render way('Datos', Database, () => (shell.settings = 'datos'))}
+				{#if !install.inside}{@render way('Instalar', Download, () => (shell.settings = 'app'))}{/if}
 			</ul>
 		{/if}
 

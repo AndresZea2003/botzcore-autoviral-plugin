@@ -20,6 +20,7 @@
 	import Tablero from './pages/Tablero.svelte';
 	import { given } from './shell/given.svelte';
 	import { heart } from './shell/heart.svelte';
+	import { install } from './shell/install.svelte';
 	import { kept } from './shell/kept.svelte';
 	import { page } from './shell/route.svelte';
 	import CommentForm from './ui/CommentForm.svelte';
@@ -47,6 +48,7 @@
 	const Page = $derived(pages[page.url.pathname as keyof typeof pages] ?? Hoy);
 
 	onMount(() => scrollbars.follow());
+	onMount(() => install.offer(given.name));
 
 	// Lo guardado y los bots, de botzcore. La máquina que los tiene puede tardar en contestar: se le vuelve a preguntar hasta que lo haga.
 	let since = $state(0);
