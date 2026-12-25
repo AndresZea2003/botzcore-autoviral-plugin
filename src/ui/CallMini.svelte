@@ -7,7 +7,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { prefersReducedMotion, Spring } from 'svelte/motion';
 	import { slide } from 'svelte/transition';
-		import { desk } from '../desk/desk.svelte';
+	import { desk } from '../desk/desk.svelte';
 	import { clock } from '../desk/said';
 	import { call } from './call.svelte';
 	import Clock from './Clock.svelte';
@@ -32,8 +32,10 @@
 	let [wide, high] = $state([0, 0]);
 	let [width, height] = $state([0, 0]);
 	const place = new Spring({ x: 0, y: 0 }, { stiffness: 0.14, damping: 0.62 });
+	/** Lo que ocupan en el teléfono lo de arriba y la barra de abajo, con el margen de la muesca: lo dicen los estilos (css/phone.css). */
+	let [head, foot] = $state([0, 0]);
 	/** Los bordes, sin tapar la barra de arriba ni la de abajo. */
-	const edges = $derived(shell.phone.current ? { top: 76, bottom: 98, side: 12 } : { top: 60, bottom: ['/equipo', '/comentarios'].includes(page.url.pathname) ? 92 : 20, side: 20 });
+	const edges = $derived(shell.phone.current ? { top: head, bottom: foot + 6, side: 12 } : { top: 60, bottom: ['/equipo', '/comentarios'].includes(page.url.pathname) ? 92 : 20, side: 20 });
 	/** De entrada, donde menos tapa: en el teléfono arriba, y si hay sitio en la esquina de abajo. */
 	const side = $derived(call.spot ?? (shell.phone.current ? ({ x: 'center', y: 'top' } as const) : ({ x: 'right', y: 'bottom' } as const)));
 	const spot = $derived({
@@ -43,7 +45,7 @@
 	let held = $state(false);
 	let seated = false;
 	$effect(() => {
-		if (!wide || !width || held) return;
+		if (!wide || !width || held || (shell.phone.current && !head)) return;
 		void place.set({ ...spot }, { instant: !seated || prefersReducedMotion.current });
 		seated = true;
 	});
@@ -110,6 +112,7 @@
 <svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 
 {#if room && face && !call.big}
+	{#if shell.phone.current}<i class="free" aria-hidden="true" bind:offsetHeight={head} bind:offsetWidth={foot}></i>{/if}
 	<div class={['place', { held }]} style:translate="{place.current.x}px {place.current.y}px" style:rotate="{lean}deg">
 		<section
 			class={['mini', { speaking: call.speaking, ringing: call.room && call.phase === 'connecting', over: !call.room }]}
@@ -149,6 +152,15 @@
 {/if}
 
 <style>
+	.free {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: var(--foot-room);
+		height: var(--head-room);
+		visibility: hidden;
+		pointer-events: none;
+	}
 	.place {
 		position: fixed;
 		top: 0;

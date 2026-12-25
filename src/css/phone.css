@@ -128,6 +128,19 @@
 	:host main {
 		padding: 0;
 	}
+	/* Lo que se toca no se selecciona ni saca el menú del sistema al dejar el dedo; donde se escribe y lo que se dice en un chat, sí. */
+	:host :is(button, label, nav, header, [role='button'], [role='tab'], [role^='menuitem']),
+	:host a:not(.words a) {
+		-webkit-touch-callout: none;
+		user-select: none;
+	}
+	:host :is(input, textarea, [contenteditable]) {
+		-webkit-touch-callout: default;
+		user-select: text;
+	}
+	:host :is(a, img) {
+		-webkit-user-drag: none;
+	}
 	/* Más pequeño, el teléfono acerca la página al ir a escribir. */
 	:host :is(input:not([type='checkbox'], [type='radio']), textarea, select, .select-trigger, .cm-content) {
 		font-size: 1rem;

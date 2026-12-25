@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '@botzcore/ui';
 	import Power from '@lucide/svelte/icons/power';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { heart, type Channel } from '../shell/heart.svelte';
 	import type { Bot } from '../desk/types';
 	import { desktopClipboard } from './screen/desktopClipboard';
@@ -25,6 +25,10 @@
 	let clipboard = $state.raw<ReturnType<typeof desktopClipboard>>();
 	let nth = $state(0);
 	let onrefused: ((why?: string) => void) | undefined;
+	// Valores sueltos, y no el bot ni lo que contó la pantalla: se renuevan enteros cada poco, y con ellos se cerraría y se abriría sin parar.
+	const whose = $derived(bot.id);
+	const talk = $derived(session);
+	const native = $derived(!!screen?.native);
 	const reaches = $derived(heart.link === 'open' ? heart.reaches(bot.id, session) : 'reaching');
 	const watches = $derived(heart.watches(bot.id, session));
 
@@ -44,7 +48,7 @@
 		}
 	}
 	$effect(() => {
-		void [bot.id, session, nth];
+		void [whose, talk, nth];
 		if (reaches !== 'reaching' && watches) untrack(() => void ask());
 	});
 	// Apagada, se vuelve a preguntar de vez en cuando: el bot la enciende cuando le hace falta, y también se activa desde botzcore.
@@ -54,13 +58,35 @@
 		return () => clearInterval(timer);
 	});
 
+	/** Lo último que se vio: se queda mientras se vuelve a conectar, para que un corte no se note. */
+	let shown = '';
+	const wipe = () => {
+		if (shown) URL.revokeObjectURL(shown);
+		shown = picture = '';
+		screen = undefined;
+	};
+	$effect(() => {
+		void [whose, talk];
+		return () => untrack(wipe);
+	});
+	$effect(() => {
+		if (power !== 'on') return untrack(wipe);
+		if (reaches === 'open') return;
+		// Si el corte dura, lo de antes ya no es lo que está pasando.
+		const timer = setTimeout(wipe, 5000);
+		return () => clearTimeout(timer);
+	});
+	onDestroy(wipe);
 	$effect(() => {
 		if (power !== 'on' || reaches !== 'open') return;
-		let shown = '';
+		const [id, from] = [whose, talk];
+		return untrack(() => watch(id, from));
+	});
+	function watch(id: string, from?: string) {
 		let over = false;
 		const line = heart.screen(
-			bot.id,
-			session,
+			id,
+			from,
 			(data) => {
 				if (over) return;
 				if (typeof data === 'string') return told(JSON.parse(data));
@@ -82,14 +108,11 @@
 			if (control !== 'view') line?.send('release');
 			line?.close();
 			channel = undefined;
-			screen = undefined;
-			picture = '';
 			lost();
-			if (shown) URL.revokeObjectURL(shown);
 		};
-	});
+	}
 	$effect(() => {
-		if (!channel || !screen?.native) return;
+		if (!channel || !native) return;
 		const line = channel;
 		line.send(JSON.stringify({ op: 'viewport', ...size }));
 		return () => line.send(JSON.stringify({ op: 'viewport' }));
