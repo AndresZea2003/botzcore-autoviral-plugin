@@ -203,6 +203,8 @@
 			border-radius: 50%;
 			background-color: color-mix(in oklab, var(--tone, white) 22%, transparent);
 			transform: scale(calc(1 + var(--voice) * var(--far)));
+			/* Crece por encima de los botones, y no puede quitarles el toque. */
+			pointer-events: none;
 		}
 		& i:nth-child(1) {
 			--far: 0.22;

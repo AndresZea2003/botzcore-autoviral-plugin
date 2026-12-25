@@ -5,12 +5,13 @@
 	import Search from '@lucide/svelte/icons/search';
 	import { desk } from '../desk/desk.svelte';
 	import { given } from '../shell/given.svelte';
+	import PlaceMenu from './PlaceMenu.svelte';
 	import { shell } from './shell.svelte';
 	import { groups } from './ways';
 	import { at as to, page } from '../shell/route.svelte';
 
 	// El lateral, hecho como el de los bots de botzcore: abierto, cada pantalla con su nombre; cerrado, donde hay sitio,
-	// solo sus iconos.
+	// solo sus iconos. Donde no cabe al lado, abierto va por encima de la pantalla.
 	const areas = $derived(groups(desk));
 	const over = $derived(!shell.roomy.current);
 	const leave = () => over && (shell.dock = false);
@@ -21,7 +22,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 {#if over}<div class="scrim" class:open={shell.dock} onclick={leave}></div>{/if}
 
-<aside id="lateral" class="dock" class:open={shell.dock} class:over inert={over && !shell.dock} aria-label={given.name}>
+<aside id="lateral" class="dock" class:open={shell.dock} class:over={over && shell.dock} aria-label={given.name}>
 	<div class="head">
 		<h2 inert={!shell.dock}>{given.name}</h2>
 		<span class="does" inert={!shell.dock}>
@@ -30,6 +31,7 @@
 		</span>
 		<button type="button" class="tool" aria-label={shell.dock ? 'Cerrar el lateral' : 'Abrir el lateral'} title={shell.dock ? 'Cerrar el lateral' : 'Abrir el lateral'} aria-expanded={shell.dock} aria-controls="lateral" onclick={() => (shell.dock = !shell.dock)}><PanelLeft size={16} strokeWidth={1.75} /></button>
 	</div>
+	<PlaceMenu look="side" tight={!shell.dock} onpick={leave} />
 	<nav aria-label="Secciones">
 		{#each areas as area (area.name)}
 			<div class="area" role="group" aria-label={area.name || undefined}>
@@ -91,11 +93,6 @@
 			box-shadow:
 				inset 0 0 0 1px var(--color-line-strong),
 				0 24px 56px -24px rgb(0 0 0 / 0.5);
-		}
-		&.over:not(.open) {
-			opacity: 0;
-			translate: -0.75rem 0;
-			pointer-events: none;
 		}
 	}
 
@@ -218,6 +215,56 @@
 		transition: opacity 200ms var(--ease-fluid);
 	}
 	.dock:not(.open, .over) :is(.name, .many) {
+		opacity: 0;
+	}
+
+	/* El proyecto, encima de sus pantallas: del mismo alto que ellas, con el borde de lo que se abre. */
+	.dock :global(.place-side) {
+		display: flex;
+		flex: none;
+		align-items: center;
+		width: 100%;
+		height: var(--tool);
+		margin-block: 0.125rem 0.375rem;
+		padding-right: 0.625rem;
+		overflow: hidden;
+		border-radius: max(var(--round-sm), calc(var(--radius) - var(--inset)));
+		box-shadow: inset 0 0 0 1px var(--color-line-strong);
+		color: var(--color-ink);
+		font-size: 0.875rem;
+		font-weight: 600;
+		text-align: left;
+		cursor: pointer;
+		outline-offset: -2px;
+		transition:
+			background-color 180ms var(--ease-fluid),
+			box-shadow 180ms var(--ease-fluid);
+	}
+	.dock :global(.place-side:is(:hover, [data-state='open'])) {
+		background-color: color-mix(in oklab, var(--color-ink) 5%, transparent);
+	}
+	.dock :global(.place-side:focus-visible) {
+		outline: 2px solid var(--color-ink);
+	}
+	.dock :global(.place-side .place-sign) {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: var(--tool);
+		height: var(--tool);
+	}
+	.dock :global(.place-side .cut) {
+		flex: 1;
+	}
+	.dock :global(.place-side > svg) {
+		flex: none;
+		opacity: 0.6;
+	}
+	.dock :global(.place-side.tight) {
+		padding-right: 0;
+		box-shadow: none;
+	}
+	.dock :global(.place-side.tight :is(.cut, .place-sign + .cut + svg)) {
 		opacity: 0;
 	}
 

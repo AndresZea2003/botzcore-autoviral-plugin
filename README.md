@@ -22,6 +22,7 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 - **Los bots y sus chats.** Son los de la persona en botzcore. Cada bot del equipo tiene una conversación suya llamada «Autoviral»; su
   nombre, su aspecto y sus reglas se cambian en botzcore al cambiarlos aquí. Sacarlo del equipo no lo borra.
 - **Los grupos.** Varios bots en un chat («Autoviral: <nombre>» en botzcore). Contestan por turnos, y con @ solo a quien se nombra.
+- **Los proyectos.** Cada uno es un entorno de botzcore, con su canal, sus piezas y sus bots. Se cambia y se crea en el lateral o, en el teléfono, arriba a la izquierda. Antes de pasar a otro se guarda todo, y si allí no está puesto Autoviral, se pregunta.
 - **Las notas de voz.** Con el campo vacío, el botón de enviar es un micrófono: se mantiene para grabar, a la izquierda cancela y hacia arriba bloquea. El bot la oye y deja escrito lo que dice.
 - **Las llamadas.** Se habla con un bot o un grupo y se le oye con la voz del dispositivo. Lo dicho va por el mismo camino que un mensaje
   escrito y queda en el chat. Entender lo que se dice lo hace el navegador: donde no sabe, en la llamada se escribe.

@@ -16,7 +16,6 @@
 	import { nets, stageName } from '../desk/types';
 	import Face from '../ui/Face.svelte';
 	import NetMark from '../ui/NetMark.svelte';
-	import { install } from '../shell/install.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import Thumb from '../ui/Thumb.svelte';
 	import { at } from '../shell/route.svelte';
@@ -75,7 +74,7 @@
 				{@render way('Cuenta', CircleUser, () => (shell.settings = 'cuenta'))}
 				{@render way('Aspecto', Palette, () => (shell.settings = 'aspecto'))}
 				{@render way('Datos', Database, () => (shell.settings = 'datos'))}
-				{#if !install.inside}{@render way('Aplicación', Download, () => (shell.settings = 'app'))}{/if}
+				{@render way('Aplicación', Download, () => (shell.settings = 'app'))}
 			</ul>
 		{/if}
 

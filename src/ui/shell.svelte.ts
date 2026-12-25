@@ -1,6 +1,9 @@
 import { goto, page, route } from '../shell/route.svelte';
 import { MediaQuery } from 'svelte/reactivity';
 import { desk } from '../desk/desk.svelte';
+import { given } from '../shell/given.svelte';
+import { heart } from '../shell/heart.svelte';
+import { places } from '../shell/places.svelte';
 import type { About, Area, Craft, Stage } from '../desk/types';
 
 // Lo que rodea a las pantallas: el lateral, la ficha abierta (va en la dirección, así que atrás y adelante la siguen),
@@ -53,7 +56,50 @@ class Shell {
 		this.told = what;
 		this.telling = to;
 		clearTimeout(this.#telling);
-		this.#telling = setTimeout(() => (this.told = ''), to ? 6000 : 2500);
+		this.#telling = setTimeout(() => (this.told = ''), to ? 6000 : Math.max(2500, what.length * 70));
+	}
+
+	/** Un proyecto al que se quiso pasar y no tiene puesto Autoviral. */
+	absent = $state.raw<{ id: string; name: string }>();
+	/**
+	 * Pasa a otro proyecto, con lo de este ya guardado: la página se hace de nuevo con lo de él. Antes de irse mira que allí se vaya a poder
+	 * abrir, y si no, se queda donde estaba. Con `put`, si no está puesto, lo pone.
+	 */
+	async enter(id: string, put = false): Promise<void> {
+		this.absent = undefined;
+		if (places.entering || id === places.at) return;
+		if (desk.engaged) return this.tell('Hay un bot contestando. Espera a que termine y vuelve a intentarlo.');
+		const [from, name, plugin] = [places.at, places.named(id), given.kit!.plugin.id];
+		places.entering = name || 'otro proyecto';
+		let went = false;
+		try {
+			const link = put ? await heart.linkOf(plugin) : undefined;
+			await desk.part();
+			await places.go(id);
+			went = true;
+			if (await heart.placed(plugin, name, link)) {
+				places.tell();
+				return location.assign(route.base);
+			}
+			if (put) throw new Error(`No se pudo poner ${given.name} en «${name}». Ponlo desde los Ajustes de botzcore, en Plugins.`);
+			this.absent = { id, name };
+		} catch (wrong) {
+			this.tell(wrong instanceof Error ? wrong.message : 'No se pudo cambiar de proyecto. Inténtalo otra vez.');
+		}
+		// Se queda aquí: el navegador vuelve a este proyecto antes de seguir escribiendo en él.
+		if (went) {
+			const back = await places.go(from).catch(() => places.go(from)).then(() => true, () => false);
+			if (!back) return location.reload();
+			heart.again();
+		}
+		desk.stay();
+		places.entering = '';
+	}
+	/** Crea un proyecto y pasa a él. */
+	async found(name: string): Promise<void> {
+		if (desk.engaged) throw new Error('Hay un bot contestando. Espera a que termine y vuelve a intentarlo.');
+		const id = await places.found(name);
+		void this.enter(id, true);
 	}
 	/** Lo que se está creando desde el botón de crear del teléfono, y cada pieza abre lo suyo. */
 	making = $state<'bot' | 'grupo'>();

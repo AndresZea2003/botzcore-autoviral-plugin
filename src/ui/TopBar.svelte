@@ -12,10 +12,11 @@
 	import { desk } from '../desk/desk.svelte';
 	import { lens } from './lens';
 	import Options, { type Option } from './Options.svelte';
+	import PlaceMenu from './PlaceMenu.svelte';
 	import { shell } from './shell.svelte';
 	import { at, goto, page } from '../shell/route.svelte';
 
-	// En el teléfono, lo de arriba: volver al canal desde lo que cuelga de su pantalla, y buscar y crear. Flota, y lo
+	// En el teléfono, lo de arriba: el proyecto, o volver al canal desde lo que cuelga de su pantalla, y buscar y crear. Flota, y lo
 	// que se desliza pasa por debajo.
 	const path = $derived(page.url.pathname);
 	const under = $derived(['/marca', '/automatizaciones', '/bots'].includes(path));
@@ -48,7 +49,7 @@
 <div class="top-bar">
 	{#if under}
 		<a class="round" {@attach lens} href={at('/canal')} aria-label="Volver al canal" onclick={(event) => shell.back(event)}><ChevronLeft size={24} strokeWidth={1.75} /></a>
-	{/if}
+	{:else}<PlaceMenu look="chip" />{/if}
 	<span class="gap"></span>
 	<button type="button" class="round" {@attach lens} aria-label="Buscar" onclick={() => (shell.searching = true)}><Search size={21} strokeWidth={1.75} /></button>
 	<Options class="round make" label="Crear" groups={makes} onact={make}>{#snippet trigger()}<Plus size={24} strokeWidth={2} />{/snippet}</Options>

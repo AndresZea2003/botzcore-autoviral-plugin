@@ -44,6 +44,7 @@ type Told =
 	| { tell: 'said'; bot: string; session: string; spoken: Said }
 	| { tell: 'replying'; bot: string; session: string; text: string }
 	| { tell: 'replied'; bot: string; session: string; why: string | null };
+type Plugged = { said: { id: string; version: string; at?: string; added?: boolean; on?: boolean }[] } | { refused: string };
 interface Engine {
 	readonly link: Link;
 	readonly why?: string;
@@ -56,7 +57,10 @@ interface Engine {
 	put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached>;
 	bring(bot: string, file: Attached, requested?: boolean): Promise<void>;
 	/** Los plugins puestos, con la versión que da el enlace de cada uno; con `now`, preguntándoselo en este momento. */
-	plugins?(now?: boolean): Promise<{ said: { id: string; version: string }[] } | { refused: string }>;
+	plugins?(now?: boolean): Promise<Plugged>;
+	/** Pone uno por su enlace, apagado; y lo enciende. */
+	addPlugin?(link: string): Promise<Plugged>;
+	turnPlugin?(id: string, on: boolean): Promise<Plugged>;
 	/** Si este equipo tiene pantalla que darles a sus bots, y cómo va la instalación de lo que hace falta. */
 	readonly desktop?: boolean;
 	readonly desktopSetup?: string;
@@ -73,6 +77,8 @@ interface Engines {
 	readonly data: Engine | undefined;
 	/** El motor de una máquina, si se alcanza. */
 	of?(id: string): Engine | undefined;
+	/** La máquina que los guarda, como la nombra botzcore. */
+	readonly keeper?: { id: string };
 	open(): () => void;
 	watch(): unknown;
 }
@@ -81,6 +87,8 @@ type Client = {
 	Engines: new (own: Engine, tending?: { listed?: object; far?: Map<string, Engine>; line?: (where: object) => Engine }) => Engines;
 	here(at?: string): object;
 	unknown(where: object): object;
+	/** Qué motores se usan en esta página donde no se dice. */
+	reaching?(engines: Engines): void;
 	self?(): Promise<{ since?: number }>;
 	passkeys?(): Promise<AccountPasskey[]>;
 	addPasskey?(): Promise<void>;
@@ -157,11 +165,7 @@ class Heart {
 		const from = (path: string) => import(/* @vite-ignore */ new URL(path, location.origin).href) as Promise<Client>;
 		const client = await from('/client.js').catch(() => from('/door/client.js'));
 		this.client = client;
-		const line = (where: object) => {
-			const engine: Engine = new client.Engine(where, { known: watched(client.unknown(where)), heard: (told) => this.#hear(engine, told), owed: looksOwed });
-			return engine;
-		};
-		const engines = new client.Engines(line(client.here()), { listed: watched({ listed: Date.now() }), far: new SvelteMap(), line });
+		const engines = this.#gather(client);
 		engines.open();
 		this.lost = false;
 		$effect.root(() => {
@@ -186,6 +190,64 @@ class Heart {
 			});
 		});
 		this.#engines = engines;
+	}
+	#gather(client: Client): Engines {
+		const line = (where: object) => {
+			const engine: Engine = new client.Engine(where, { known: watched(client.unknown(where)), heard: (told) => this.#hear(engine, told), owed: looksOwed });
+			return engine;
+		};
+		return new client.Engines(line(client.here()), { listed: watched({ listed: Date.now() }), far: new SvelteMap(), line });
+	}
+	/** La máquina que guarda los datos de este proyecto. */
+	get keeper(): string | undefined {
+		return this.#engines?.keeper?.id;
+	}
+	/**
+	 * Mira si un plugin está puesto en el proyecto en que está ahora el navegador, que aún no es el de esta página: cada uno tiene los suyos.
+	 * Con `link`, lo pone. Falla, dicho para la persona, si su máquina no contesta o no la deja.
+	 */
+	async placed(plugin: string, project: string, link?: string): Promise<boolean> {
+		const client = this.client;
+		if (!client) return true;
+		const engines = this.#gather(client);
+		const shut = engines.open();
+		const unwatch = $effect.root(() => {
+			$effect(() => void engines.watch());
+		});
+		const why = (refused: string) => new Error(refused === 'denied' ? `Para abrir «${project}» necesitas acceso completo. Pídeselo a quien lo creó.` : `La máquina de «${project}» no contesta ahora. Enciéndela y vuelve a intentarlo.`);
+		try {
+			for (let tries = 0; engines.data?.link !== 'open'; tries++) {
+				if (tries > 120) throw why('away');
+				await new Promise((done) => setTimeout(done, 100));
+			}
+			const engine = engines.data;
+			// Un botzcore de antes no sabe decirlo desde aquí: se entra, como siempre.
+			if (!engine.plugins || !engine.addPlugin || !engine.turnPlugin) return true;
+			const got = await engine.plugins();
+			if ('refused' in got) throw why(got.refused);
+			const one = got.said.find(({ id }) => id === plugin);
+			if (one?.on || !link) return !!one?.on;
+			if (!one || one.added === false) {
+				const added = await engine.addPlugin(one?.at ?? link);
+				if ('refused' in added && added.refused !== 'taken') throw why(added.refused);
+			}
+			const turned = await engine.turnPlugin(plugin, true);
+			if ('refused' in turned) throw why(turned.refused);
+			return true;
+		} finally {
+			unwatch();
+			shut();
+		}
+	}
+	/** Vuelve a preguntar por las máquinas de este proyecto, tras haber mirado en otro. */
+	again() {
+		if (this.#engines) this.client?.reaching?.(this.#engines);
+		dispatchEvent(new Event('online'));
+	}
+	/** De qué enlace viene un plugin puesto aquí. */
+	async linkOf(plugin: string): Promise<string | undefined> {
+		const got = await this.#engine?.plugins?.().catch(() => undefined);
+		return got && 'said' in got ? got.said.find(({ id }) => id === plugin)?.at : undefined;
 	}
 	/** Los bots de los que se quiere saber qué se dice. */
 	follow(bots: string[]) {

@@ -24,10 +24,12 @@
 	import { renew } from './shell/renew.svelte';
 	import { still } from './shell/still';
 	import { kept } from './shell/kept.svelte';
+	import { places } from './shell/places.svelte';
 	import { page } from './shell/route.svelte';
 	import CommentForm from './ui/CommentForm.svelte';
 	import Consult from './ui/Consult.svelte';
 	import Dock from './ui/Dock.svelte';
+	import Entering from './ui/Entering.svelte';
 	import Finder from './ui/Finder.svelte';
 	import IdeaForm from './ui/IdeaForm.svelte';
 	import NewBot from './ui/NewBot.svelte';
@@ -86,6 +88,8 @@
 		}, 400);
 		return () => clearInterval(timer);
 	});
+	// Si otra pestaña pasa a otro proyecto, esta también: lo que tenía era del anterior, y ya no se escribe.
+	onMount(() => places.watch(() => (desk.halt(), location.reload())));
 	const again = () => (void heart.start(), void desk.load());
 
 	// Lo que cambie se guarda solo; lo que cambie en otro sitio se trae al volver a esta página.
@@ -145,7 +149,7 @@
 		<!-- Todo lo que es de un canal se hace de nuevo si pasa a ser otro, para que no quede nada del anterior. -->
 		{#key desk.data.id}
 			{#if !shell.phone.current}<Dock />{:else if !shell.deep}<TopBar /><TabBar />{/if}
-			<main class:docked={shell.dock} class:aside><Page /></main>
+			<main class:docked={shell.dock && shell.roomy.current} class:aside><Page /></main>
 			<Side />
 			<Finder />
 			<PieceForm />
@@ -158,6 +162,7 @@
 			<NewBot bind:open={() => shell.making === 'bot', (to) => (shell.making = to ? 'bot' : undefined)} />
 		{/key}
 		<Settings />
+		<Entering />
 		<Undo />
 		<CallMini />
 		<CallScreen />
