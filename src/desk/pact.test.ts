@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { among, compose, heardFrom, offered, passed, plainly, wantsScreen } from './pact.ts';
+import { among, compose, heardFrom, noted, offered, passed, plainly, wantsScreen } from './pact.ts';
 import { blank, type Data, type Piece } from './types.ts';
 
 const at = Date.now();
@@ -78,4 +78,15 @@ test('entiende al bot que pide su pantalla, y no enseña lo que escribe para bot
 	expect(plainly('¿Cuál?\n<!--botz:single:1-->\n- Una\n- Otra')).toBe('¿Cuál?\n\n- Una\n- Otra');
 	for (const cut of ['<', '<!', '<!--', '<!--botz:desk']) expect(plainly(`¿Lo activas?\n\n${cut}`, true)).toBe('¿Lo activas?');
 	expect(plainly('Entre 3 y 5 < 8', true)).toBe('Entre 3 y 5 < 8');
+});
+test('de una nota de voz queda lo que dice, y no se ve en lo que contesta el bot', () => {
+	const sent = compose('Te mandé una nota de voz.', data(), { does: '' }, () => 'no', { note: true });
+	expect(sent).toContain('"hace":"oido"');
+	expect(heardFrom(sent).mark).toEqual({ note: true });
+	expect(compose('Hola', data(), { does: '' }, () => 'no')).not.toContain('oido');
+	const said = block([{ hace: 'oido', dice: '¿Qué subo mañana?' }, { hace: 'idea', titulo: 'Pan dulce' }]);
+	expect(noted(said)).toBe('¿Qué subo mañana?');
+	expect(noted('Hola')).toBeUndefined();
+	expect(plainly(said)).toBe('Aquí va.');
+	expect(offered(said, from, data()).proposals).toHaveLength(1);
 });

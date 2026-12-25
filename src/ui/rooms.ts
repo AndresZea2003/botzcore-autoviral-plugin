@@ -14,6 +14,7 @@ export const spoken = (text: string) => simple(text).replace(/https?:\/\/\S+/g, 
 /** Un mensaje del equipo en una línea. */
 export function lineOf(one: Line): string {
 	if (one.call) return `Llamada de ${clock(one.call)}`;
+	if (one.note) return 'Nota de voz';
 	const [file] = one.files ?? [];
 	const sent = file && (file.kind.startsWith('image/') ? 'Foto' : file.kind.startsWith('audio/') ? 'Nota de voz' : file.kind.startsWith('video/') ? 'Video' : file.name);
 	const words = simple(one.text).replace(/\s+/g, ' ');

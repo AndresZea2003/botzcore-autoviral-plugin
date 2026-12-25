@@ -4,7 +4,7 @@ import { kept } from '../shell/kept.svelte';
 import { merge } from '../shell/merge';
 import { adapt, median } from './craft';
 import { craftOf } from './crafts';
-import { among, compose, given, heardFrom, offered, passed, plainly, wantsScreen, type Mark } from './pact';
+import { among, compose, given, heardFrom, noted, offered, passed, plainly, wantsScreen, type Mark } from './pact';
 import { brief, daysTo, due as dueOn, moment, times } from './said';
 import { blank, deedOf, stageName, type About, type Action, type Beat, type Bot, type Called, type Comment, type Cover, type Craft, type Data, type Deed, type Doing, type Group, type Happening, type Idea, type Line, type Member, type Net, type Owner, type Permit, type Piece, type Post, type Proposal, type Recipe, type Room, type Stage, type Stats, type Task, type Trigger, type Version } from './types';
 
@@ -44,6 +44,8 @@ export type Hint = { bot: string; asked: string; words: string } & ({ kind: 'gan
 /** Cómo le fue a una pieza, sumando sus redes; `times` es cuántas veces lo normal del canal. */
 export type Outcome = { piece: Piece; posts: Post[]; views: number; saves: number; follows: number; kept?: number; at: number; times: number };
 
+/** Cómo se lee una nota de voz mientras ningún bot ha dejado escrito lo que dice. */
+const unheard = 'Nota de voz';
 const draftKey = 'autoviral:pendiente';
 /** Hasta dónde se ha leído y atendido a un bot. */
 const heardIn = (one?: Member) => (one ? { session: one.session, heard: one.heard, seen: one.seen, calls: one.calls } : {});
@@ -652,13 +654,17 @@ class Desk {
 	/** Lo dicho en una conversación de botzcore, como se lee aquí. */
 	#linesOf(id: string, talk: Talk | undefined): Line[] {
 		let spoken = false;
+		let note: Line | undefined;
 		return (talk?.spoken ?? []).flatMap((it): Line[] => {
 			const base = { at: it.at, session: talk!.session, ...(it.files?.length && { files: it.files }) };
 			if (it.by === 'person') {
 				const { text, mark } = heardFrom(it.text);
 				spoken = !!mark.spoken;
-				return [{ ...base, id: mark.turn ?? it.id, by: 'yo', text, ...(mark.about && { about: mark.about }), ...(mark.auto && { auto: true }), ...(spoken && { spoken }) }];
+				const line: Line = { ...base, id: mark.turn ?? it.id, by: 'yo', text: mark.note ? unheard : text, ...(mark.note && { note: true }), ...(mark.about && { about: mark.about }), ...(mark.auto && { auto: true }), ...(spoken && { spoken }) };
+				note = mark.note ? line : undefined;
+				return [line];
 			}
+			if (note?.text === unheard) note.text = noted(it.text) ?? unheard;
 			const offers = this.data.proposals.filter((two) => two.id.startsWith(`${it.id}-`)).map((two) => two.id);
 			const screen = wantsScreen(it.text);
 			const text = plainly(it.text) || (screen ? 'Para seguir necesito mi pantalla.' : '');
@@ -676,7 +682,13 @@ class Desk {
 		const together = this.data.groups.map((one): Room => {
 			const all = new Map<string, Line>();
 			// Lo que la persona dijo a varios es una sola cosa, de cuando se la dijo al primero.
-			for (const line of one.bots.flatMap((bot) => this.#linesOf(bot, this.talkOf(bot, one.id)))) if (!all.has(line.id) || all.get(line.id)!.at > line.at) all.set(line.id, line);
+			for (const line of one.bots.flatMap((bot) => this.#linesOf(bot, this.talkOf(bot, one.id)))) {
+				const had = all.get(line.id);
+				// Lo que dice una nota basta con que lo escriba uno.
+				const text = had?.note && line.text === unheard ? had.text : line.text;
+				if (!had || had.at > line.at) all.set(line.id, { ...line, text });
+				else if (had.text === unheard) all.set(line.id, { ...had, text });
+			}
 			const said = this.#withCalls([...all.values()].sort((a, b) => a.at - b.at), one.calls);
 			return { id: one.id, name: one.name, bots: one.bots, said, unread: unread(said, one.seen) };
 		});
@@ -748,7 +760,7 @@ class Desk {
 		});
 	/** Le dice algo a un bot, o a un grupo. Si se pudo decir. */
 	async ask(id: string, text: string, about?: About, more: Mark = {}, files: Attached[] = []): Promise<boolean> {
-		const words = text.trim() || (about ? `Mira esto: «${about.title}». ¿Cómo lo ves?` : files.length ? 'Mira esto.' : '');
+		const words = text.trim() || (about ? `Mira esto: «${about.title}». ¿Cómo lo ves?` : more.note ? 'Te mandé una nota de voz.' : files.length ? 'Mira esto.' : '');
 		const mark = { ...(about && { about }), ...more };
 		if (this.group(id)) return this.#round(id, words, mark, files);
 		return this.#tell(id, id, words, mark, files, this.#liked(this.room(id)?.said ?? []));
@@ -870,11 +882,11 @@ class Desk {
 	// El bot que ayuda en el Estudio: se le pide algo sobre la pieza y lo que ofrece se usa con un toque.
 	hints = $state<Record<string, Hint>>({});
 	helping = $state.raw<{ piece: string; bot: string }>();
-	async help(id: string, bot: string, asked: string) {
+	async help(id: string, bot: string, asked: string, note?: Attached) {
 		if (!this.piece(id) || this.helping) return;
 		delete this.hints[id];
 		this.helping = { piece: id, bot };
-		if (!(await this.ask(bot, asked, undefined, { studio: id }))) this.helping = undefined;
+		if (!(await this.ask(bot, asked, undefined, { studio: id, ...(note && { note: true }) }, note && [note]))) this.helping = undefined;
 	}
 	/** Lo que se enseña en el estudio de lo que contestó. Cuál de las propuestas va ahí, y ya no aparte. */
 	#hint(id: string, base: Pick<Hint, 'bot' | 'asked' | 'words'>, hooks: string[], proposals: Proposal[]): Proposal | undefined {

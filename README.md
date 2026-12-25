@@ -10,6 +10,8 @@ Se añade en botzcore, en Ajustes, Plugins, con este enlace:
 
 Para tenerla con su icono y en su propia ventana: Configuración, Aplicación. En el teléfono, Canal, Aplicación.
 
+Ahí mismo está «Buscar actualización», que pone la última versión sin reinstalar.
+
 ## Cambiarle el nombre
 
 El nombre que se lee está solo en `plugin.json` (`name`): la app lo lee del kit (`src/shell/given.svelte.ts`). El `id` es otra cosa:
@@ -20,6 +22,7 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 - **Los bots y sus chats.** Son los de la persona en botzcore. Cada bot del equipo tiene una conversación suya llamada «Autoviral»; su
   nombre, su aspecto y sus reglas se cambian en botzcore al cambiarlos aquí. Sacarlo del equipo no lo borra.
 - **Los grupos.** Varios bots en un chat («Autoviral: <nombre>» en botzcore). Contestan por turnos, y con @ solo a quien se nombra.
+- **Las notas de voz.** Con el campo vacío, el botón de enviar es un micrófono: se mantiene para grabar, a la izquierda cancela y hacia arriba bloquea. El bot la oye y deja escrito lo que dice.
 - **Las llamadas.** Se habla con un bot o un grupo y se le oye con la voz del dispositivo. Lo dicho va por el mismo camino que un mensaje
   escrito y queda en el chat. Entender lo que se dice lo hace el navegador: donde no sabe, en la llamada se escribe.
 - **La pantalla de un bot.** Se ve junto a su chat, se toma y se devuelve, si el equipo que lo mueve tiene pantalla que darle.

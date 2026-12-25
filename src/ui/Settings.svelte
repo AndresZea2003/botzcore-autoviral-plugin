@@ -6,11 +6,13 @@
 	import Database from '@lucide/svelte/icons/database';
 	import Download from '@lucide/svelte/icons/download';
 	import Palette from '@lucide/svelte/icons/palette';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import CircleUser from '@lucide/svelte/icons/circle-user';
 	import { mine } from '../desk/account.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { given, signIn } from '../shell/given.svelte';
 	import { install } from '../shell/install.svelte';
+	import { renew } from '../shell/renew.svelte';
 	import { looks, wearing } from './looks.svelte';
 	import { shell } from './shell.svelte';
 
@@ -108,17 +110,32 @@
 			</div>
 		</Tabs.Content>
 		<Tabs.Content value="app" class="settings-pane">
-			<div class="part">
-				<p class="label">{given.name} en su propia ventana</p>
-				{#if install.inside}
-					<p class="quiet">Ya estás en una aplicación. Si es la de botzcore, abre esta página en el navegador para instalar {given.name}.</p>
-				{:else if install.done}
-					<p class="quiet" role="status">Instalada. Búscala entre tus aplicaciones.</p>
-				{:else}
-					<p class="quiet">Con su icono, y se abre directo aquí.</p>
-					{#if install.ready}<div><Button look="primary" icon={Download} label="Instalar {given.name}" onclick={() => void install.ask()} /></div>
-					{:else}<p class="quiet">{install.how}</p>{/if}
-				{/if}
+			<div class="parts">
+				<div class="part">
+					<p class="label">Versión</p>
+					<p class="quiet" role="status">
+						{#if renew.trouble}{renew.trouble}
+						{:else if renew.newer}Hay una versión nueva, la {renew.newer}. Usas la {renew.version}.
+						{:else if renew.state === 'same'}Usas la {renew.version}, que es la última.
+						{:else}Usas la {renew.version}.{/if}
+					</p>
+					<div>
+						{#if renew.newer}<Button look="primary" icon={RefreshCw} label={renew.state === 'renewing' ? 'Actualizando…' : `Actualizar a la ${renew.newer}`} busy={renew.state === 'renewing'} onclick={() => void renew.wear()} />
+						{:else}<Button look="bordered" icon={RefreshCw} label={renew.state === 'looking' ? 'Buscando…' : 'Buscar actualización'} busy={renew.state === 'looking'} onclick={() => void renew.look()} />{/if}
+					</div>
+				</div>
+				<div class="part">
+					<p class="label">{given.name} en su propia ventana</p>
+					{#if install.inside}
+						<p class="quiet">Ya estás en una aplicación. Si es la de botzcore, abre esta página en el navegador para instalar {given.name}.</p>
+					{:else if install.done}
+						<p class="quiet" role="status">Instalada. Búscala entre tus aplicaciones.</p>
+					{:else}
+						<p class="quiet">Con su icono, y se abre directo aquí.</p>
+						{#if install.ready}<div><Button look="primary" icon={Download} label="Instalar {given.name}" onclick={() => void install.ask()} /></div>
+						{:else}<p class="quiet">{install.how}</p>{/if}
+					{/if}
+				</div>
 			</div>
 		</Tabs.Content>
 	{/snippet}

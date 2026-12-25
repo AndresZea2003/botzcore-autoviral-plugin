@@ -31,10 +31,12 @@
 	import Face from './Face.svelte';
 	import Faces from './Faces.svelte';
 	import Files from './Files.svelte';
+	import HoldNote from './HoldNote.svelte';
 	import { lending } from './lending';
 	import { lens } from './lens';
 	import Mentions from './Mentions.svelte';
 	import { near } from './near';
+	import { named } from './note.svelte';
 	import Options, { type Option } from './Options.svelte';
 	import Proposal from './Proposal.svelte';
 	import { called, lineOf, simple, titleOf } from './rooms';
@@ -153,12 +155,17 @@
 	const detach = (key: number) => (files = files.filter((one) => one.key !== key));
 	const shownFiles = $derived(files.map(({ file: _, sent, ...one }): Attachment => ({ ...one, ...(sent && { kept: { id: sent.id, name: sent.name, type: sent.kind, size: sent.size } }) })));
 
+	/** Una nota de voz recién grabada sale sola; si ahora no se puede, se queda adjunta. */
+	async function sound(file: File) {
+		const sent = now ? undefined : await heart.put(room.bots[0], file, () => undefined).catch(() => undefined);
+		if (!sent || now || !(await desk.ask(room.id, '', undefined, { note: true }, [sent]))) attach([file]);
+	}
 	function send(words = text) {
 		const attached = files.flatMap((one) => one.sent ?? []);
 		if ((!words.trim() && !attached.length) || now || coming) return;
 		if (calling && call.speaking) call.interrupt();
 		const had = files;
-		void desk.ask(room.id, words.trim(), undefined, calling ? { spoken: true } : {}, attached).then((did) => {
+		void desk.ask(room.id, words.trim(), undefined, calling ? { spoken: true } : !words.trim() && attached.length === 1 && attached[0].name.startsWith(named) ? { note: true } : {}, attached).then((did) => {
 			if (did) return;
 			if (!text) text = words;
 			if (!files.length) files = had;
@@ -285,7 +292,7 @@
 										{#if one.auto}<p class="auto"><Workflow size={13} strokeWidth={2} />Automatización</p>{/if}
 										{#if one.about}<About about={one.about} />{/if}
 										{#if one.files}<Files {one} bot={one.by === 'yo' ? room.bots[0] : one.by} />{/if}
-										<div class="words" class:rich={one.by !== 'yo'}>{#if one.by === 'yo'}{one.files && one.text === 'Mira esto.' ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
+										<div class="words" class:rich={one.by !== 'yo'}>{#if one.by === 'yo'}{one.files && (one.text === 'Mira esto.' || (one.note && one.text === 'Nota de voz')) ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
 										{#each one.pointed ?? [] as file, index (index)}<Shot bot={one.by} session={one.session} spoken={one.id} nth={index} {file} />{/each}
 										{#each one.offers ?? [] as id (id)}
 											{@const offer = desk.data.proposals.find((it) => it.id === id)}
@@ -325,7 +332,8 @@
 			<footer>
 			<Buddies {room} {presence} />
 			<div class="chat-entry">
-			<Input bind:this={input} {presence} bind:text bind:field bind:caret files={shownFiles} onattach={attach} ondetach={detach} onretry={(key) => { const one = files.find((it) => it.key === key); if (one) void put(key, one.file); }} voice onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={20000} faces={(id) => desk.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : coming ? 'Espera a que se adjunte.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
+			<Input bind:this={input} {presence} bind:text bind:field bind:caret files={shownFiles} onattach={attach} ondetach={detach} onretry={(key) => { const one = files.find((it) => it.key === key); if (one) void put(key, one.file); }} onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={20000} faces={(id) => desk.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : coming ? 'Espera a que se adjunte.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
+			<HoldNote empty={able && !calling && !now && !text.trim() && !files.length} onnote={sound} />
 			</div>
 			</footer>
 		</form>

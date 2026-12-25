@@ -9,8 +9,11 @@
 	import Buddies from './Buddies.svelte';
 	import Cover from './Cover.svelte';
 	import Face from './Face.svelte';
+	import HoldNote from './HoldNote.svelte';
 	import NetMark from './NetMark.svelte';
 	import { simple } from './rooms';
+	import { shell } from './shell.svelte';
+	import { heart } from '../shell/heart.svelte';
 
 	// El bot que ayuda con una pieza, sentado donde se le escribe: se le pide algo y lo que ofrece se usa con un toque. Contesta en
 	// su misma conversación de Equipo.
@@ -42,6 +45,11 @@
 		text = '';
 	}
 	const busy = $derived(!!bot && !!desk.doingOf(bot.id));
+	async function sound(file: File) {
+		const [to, sent] = [bot.id, await heart.put(bot.id, file, () => undefined).catch(() => undefined)];
+		if (!sent || busy || desk.helping) return shell.tell('No se pudo enviar la nota de voz');
+		void desk.help(piece.id, to, '', sent);
+	}
 	/** Con Intro o con el botón, que envía el formulario: mandar lo escrito o, si está en ello, pararlo. */
 	const send = () => (busy && bot ? void desk.hush(bot.id) : ask(text));
 </script>
@@ -72,7 +80,7 @@
 		<form onsubmit={(event) => (event.preventDefault(), send())}>
 			<footer>
 				{#key bot.id}<Buddies room={{ id: `estudio:${piece.id}`, bots: [bot.id], said: [] }} {presence} />{/key}
-				<div class="chat-entry"><Input {presence} bind:text {busy} longest={20000} faces={(id) => desk.bot(id)} onsend={send} placeholder="Pídele algo a {bot.name} sobre esta pieza…" /></div>
+				<div class="chat-entry"><Input {presence} bind:text {busy} longest={20000} faces={(id) => desk.bot(id)} onsend={send} placeholder="Pídele algo a {bot.name} sobre esta pieza…" /><HoldNote empty={!busy && !desk.helping && !text.trim()} onnote={sound} /></div>
 			</footer>
 		</form>
 	</div>

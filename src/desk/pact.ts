@@ -11,7 +11,7 @@ const around = 'autoviral-contexto';
 const inside = new RegExp(`\\s*${fence}${around}[\\s\\S]*?(?:${fence}|$)`, 'g');
 const blocks = /```autoviral\s*\n([\s\S]*?)```/g;
 
-export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean; /** Dicho en una llamada. */ spoken?: boolean; /** En un grupo, lo que la persona dijo de una vez a varios: el mismo para todos. */ turn?: string };
+export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean; /** Dicho en una llamada. */ spoken?: boolean; /** Una nota de voz, que va adjunta. */ note?: boolean; /** En un grupo, lo que la persona dijo de una vez a varios: el mismo para todos. */ turn?: string };
 const short = (id: string) => id.slice(0, 8);
 const stamp = (at: number) => {
 	const day = new Date(at);
@@ -42,7 +42,9 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (
 	lines.push(`Ahora: ${stamp(now)}. Canal: ${data.name || 'sin nombre'}.${bot.does ? ` Aquí te dedicas a esto: ${bot.does}.` : ''}`);
 	const may = shapes.filter(([deed]) => can(deed) !== 'no').map(([, shape]) => shape);
 	if (mark.studio) may.unshift('{"hace":"ganchos","ganchos":["…","…","…"]}');
+	if (mark.note) may.unshift('{"hace":"oido","dice":"lo que dice la nota de voz, tal cual"}');
 	if (may.length) lines.push(`Si procede dejar algo en Autoviral, acaba tu respuesta con un único bloque que empiece por ${fence}autoviral y lleve una lista JSON con estos formatos, y no repitas en el texto lo que va dentro. Es una propuesta: no digas que ya está hecho ni publicado. Si solo hay que contestar, no pongas bloque.`, ...may);
+	if (mark.note) lines.push('La persona te mandó una nota de voz, que va adjunta: óyela y contesta a lo que dice, sin contarle que la oíste. Aunque solo contestes, deja siempre en ese bloque lo que dice: ella no lo ve. Si no puedes oírla, dilo y pídele que lo escriba.');
 	lines.push(...more);
 	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
 	const brand = [
@@ -131,6 +133,18 @@ const when = (value: unknown, hour = 17): number | undefined => {
 };
 const netIn = (value: unknown): Net | undefined => nets.find((one) => one.value.toLowerCase() === String(value).toLowerCase())?.value;
 const beats = (value: unknown): Beat[] => all(value).slice(0, 40).flatMap((one) => (text(one.dice, 600) || text(one.ve, 400) ? [{ id: crypto.randomUUID(), say: text(one.dice, 600), show: text(one.ve, 400) }] : []));
+
+/** Lo que dice una nota de voz, como lo dejó escrito el bot que la oyó. */
+export function noted(said: string): string | undefined {
+	for (const [, block] of said.matchAll(blocks)) {
+		try {
+			const list: unknown = JSON.parse(block);
+			for (const one of all(Array.isArray(list) ? list : [list])) if (one.hace === 'oido' && text(one.dice, 6000)) return text(one.dice, 6000);
+		} catch {
+			// Ese bloque no se entiende: puede haber otro.
+		}
+	}
+}
 
 export type Offered = { hooks: string[]; proposals: Proposal[] };
 /** Lo que un bot deja en lo que dice, ya comprobado. `from` da a cada cosa siempre el mismo id: leído dos veces, sigue siendo una. */

@@ -21,6 +21,7 @@
 	import { given } from './shell/given.svelte';
 	import { heart } from './shell/heart.svelte';
 	import { install } from './shell/install.svelte';
+	import { renew } from './shell/renew.svelte';
 	import { still } from './shell/still';
 	import { kept } from './shell/kept.svelte';
 	import { page } from './shell/route.svelte';
@@ -50,6 +51,26 @@
 
 	onMount(() => scrollbars.follow());
 	onMount(() => install.offer(given.name));
+	/** La versión que se acaba de poner: se dice cuando ya hay algo que ver. */
+	let renewed = $state<string>();
+	onMount(() => {
+		const { id, version } = given.kit!.plugin;
+		renewed = renew.begin(id, version);
+	});
+	$effect(() => {
+		if (!renewed || desk.phase !== 'ready') return;
+		const now = renewed;
+		renewed = undefined;
+		untrack(() => shell.tell(`${given.name} ya está en la versión ${now}`));
+	});
+	// Si salió otra mientras estaba abierto, se dice en Configuración. Sin prisa: lo que botzcore ya sabe.
+	$effect(() => {
+		if (desk.phase !== 'ready' || heart.link !== 'open') return;
+		const look = () => document.visibilityState === 'visible' && void renew.look(false);
+		const first = setTimeout(look, 20_000);
+		const timer = setInterval(look, 30 * 60_000);
+		return () => (clearTimeout(first), clearInterval(timer));
+	});
 	$effect(() => (shell.phone.current ? still() : undefined));
 
 	// Lo guardado y los bots, de botzcore. La máquina que los tiene puede tardar en contestar: se le vuelve a preguntar hasta que lo haga.

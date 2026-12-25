@@ -55,6 +55,8 @@ interface Engine {
 	readonly wholes: Record<string, string>;
 	put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached>;
 	bring(bot: string, file: Attached, requested?: boolean): Promise<void>;
+	/** Los plugins puestos, con la versión que da el enlace de cada uno; con `now`, preguntándoselo en este momento. */
+	plugins?(now?: boolean): Promise<{ said: { id: string; version: string }[] } | { refused: string }>;
 	/** Si este equipo tiene pantalla que darles a sus bots, y cómo va la instalación de lo que hace falta. */
 	readonly desktop?: boolean;
 	readonly desktopSetup?: string;
@@ -320,6 +322,15 @@ class Heart {
 		if (engine?.link !== 'open') throw new Error(words('away'));
 		const [kept, preview] = await Promise.all([engine.put(bot, file, held), previewOf(file).catch(() => undefined)]);
 		return { ...kept, ...(preview && { preview }) };
+	}
+	/** Qué versión de un plugin da su enlace: como botzcore la leyó en la última hora o, con `now`, en este momento. */
+	async versionOf(id: string, now: boolean): Promise<string | undefined> {
+		const engine = this.#engine;
+		if (engine?.link !== 'open') throw new Error(words('away'));
+		if (!engine.plugins) throw new Error('Tu botzcore no sabe buscar versiones desde aquí. Hazlo en sus Ajustes, en Plugins.');
+		const got = await engine.plugins(now);
+		if ('refused' in got) throw new Error(words(got.refused));
+		return got.said.find((one) => one.id === id)?.version;
 	}
 	/** De dónde se ve entero un archivo de lo dicho, si ya está aquí. */
 	whole = (id: string): string | undefined => this.#engine?.wholes[id];
