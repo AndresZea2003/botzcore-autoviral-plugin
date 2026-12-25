@@ -31,6 +31,7 @@
 	import Face from './Face.svelte';
 	import Faces from './Faces.svelte';
 	import Files from './Files.svelte';
+	import { lending } from './lending';
 	import { lens } from './lens';
 	import Mentions from './Mentions.svelte';
 	import { near } from './near';
@@ -57,6 +58,15 @@
 	const now = $derived(desk.doingIn(room.id));
 	const writing = $derived(desk.writingOf(room.id));
 	const trouble = $derived(desk.troubleOf(room.id));
+
+	/** Al que se le está activando la pantalla que pidió. */
+	let lent = $state<string>();
+	async function lend(who: string) {
+		lent = who;
+		const why = await desk.lend(room.id, who);
+		lent = undefined;
+		if (why) shell.tell(why);
+	}
 
 	/** Cuántos se pintan, contando desde el último: los de antes, al ir subiendo hacia ellos. */
 	let shown = $state(30);
@@ -281,6 +291,12 @@
 											{@const offer = desk.data.proposals.find((it) => it.id === id)}
 											{#if offer}<div class="offered"><Proposal proposal={offer} inside bare /></div>{/if}
 										{/each}
+										{#if desk.awaits(room.id, one)}
+											<div class="lend">
+												<p>{lending(desk.nameOf(one.by))}</p>
+												<Button size="small" look="primary" icon={AppWindow} label="Activar y continuar" disabled={!!lent || !!now} onclick={() => void lend(one.by)} />
+											</div>
+										{/if}
 										<div class="acts">
 											<button type="button" class="tool" aria-haspopup="menu" aria-label="Opciones del mensaje" title="Opciones del mensaje" onclick={menuHere}><EllipsisVertical size={15} strokeWidth={2} /></button>
 										</div>
@@ -345,6 +361,21 @@
 	}
 	.rich {
 		white-space: normal;
+	}
+	.lend {
+		display: grid;
+		justify-items: start;
+		gap: 0.625rem;
+		width: min(26rem, 100%);
+		margin-block: 0.375rem 0.25rem;
+		padding-top: 0.625rem;
+		border-top: 1px solid var(--color-line);
+
+		& p {
+			color: var(--color-muted);
+			font-size: 0.8125rem;
+			text-wrap: pretty;
+		}
 	}
 	.offered {
 		width: min(26rem, 100%);

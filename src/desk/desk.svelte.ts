@@ -4,7 +4,7 @@ import { kept } from '../shell/kept.svelte';
 import { merge } from '../shell/merge';
 import { adapt, median } from './craft';
 import { craftOf } from './crafts';
-import { among, compose, heardFrom, offered, passed, plainly, type Mark } from './pact';
+import { among, compose, given, heardFrom, offered, passed, plainly, wantsScreen, type Mark } from './pact';
 import { brief, daysTo, due as dueOn, moment, times } from './said';
 import { blank, deedOf, stageName, type About, type Action, type Beat, type Bot, type Called, type Comment, type Cover, type Craft, type Data, type Deed, type Doing, type Group, type Happening, type Idea, type Line, type Member, type Net, type Owner, type Permit, type Piece, type Post, type Proposal, type Recipe, type Room, type Stage, type Stats, type Task, type Trigger, type Version } from './types';
 
@@ -660,9 +660,10 @@ class Desk {
 				return [{ ...base, id: mark.turn ?? it.id, by: 'yo', text, ...(mark.about && { about: mark.about }), ...(mark.auto && { auto: true }), ...(spoken && { spoken }) }];
 			}
 			const offers = this.data.proposals.filter((two) => two.id.startsWith(`${it.id}-`)).map((two) => two.id);
-			const text = plainly(it.text);
+			const screen = wantsScreen(it.text);
+			const text = plainly(it.text) || (screen ? 'Para seguir necesito mi pantalla.' : '');
 			if (passed(text) && !offers.length) return [];
-			return text || offers.length || it.pointed || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || 'Te dejé esto.', ...(offers.length && { offers }), ...(it.pointed && { pointed: it.pointed }), ...(spoken && { spoken }) }] : [];
+			return text || offers.length || it.pointed || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || 'Te dejé esto.', ...(screen && { screen }), ...(offers.length && { offers }), ...(it.pointed && { pointed: it.pointed }), ...(spoken && { spoken }) }] : [];
 		});
 	}
 	#withCalls = (said: Line[], calls: Called[] = []): Line[] => (calls.length ? [...said, ...calls.map((one): Line => ({ id: one.id, at: one.at, by: 'yo', text: '', call: one.seconds }))].sort((a, b) => a.at - b.at) : said);
@@ -787,6 +788,19 @@ class Desk {
 			})();
 		});
 	}
+	/** Si un bot se quedó esperando su pantalla: lo pidió, y desde entonces ni él ni la persona han dicho más. */
+	awaits = (id: string, line: Line): boolean => {
+		if (!line.screen || this.doingOf(line.by, id)) return false;
+		const said = this.room(id)?.said ?? [];
+		return !said.slice(said.findIndex((one) => one.id === line.id) + 1).some((one) => !one.call && (one.by === 'yo' || one.by === line.by));
+	};
+	/** Le da su pantalla al bot que la pidió, y que siga con lo que estaba. Por qué no, si no se pudo. */
+	async lend(id: string, bot: string): Promise<string | undefined> {
+		const now = await heart.power(bot, this.talkOf(bot, id)?.session, true);
+		if (typeof now !== 'string') return now.why;
+		if (now === 'none') return `No se pudo activar la pantalla de ${this.nameOf(bot)}. Inténtalo otra vez`;
+		void this.ask(id, this.group(id) ? `@${this.nameOf(bot)} ${given}` : given);
+	}
 	/** Espera a que un bot acabe de contestar. */
 	async #answered(bot: string, room: string) {
 		for (let tries = 0; tries < 4800 && this.#waits(bot, room); tries++) await new Promise((done) => setTimeout(done, 250));
@@ -846,9 +860,9 @@ class Desk {
 			const focus = mark.studio ?? (mark.about?.kind === 'pieza' ? mark.about.id : undefined);
 			const { hooks, proposals } = offered(said.text, { id: said.id, bot: one.id, at: said.at }, this.data, focus);
 			const here = mark.studio && this.helping?.bot === one.id && this.helping.piece === mark.studio;
-			const hinted = here ? this.#hint(mark.studio!, { bot: one.id, asked, words: plainly(said.text) || 'Mira a ver qué te parece.' }, hooks, proposals) : undefined;
+			const hinted = here ? this.#hint(mark.studio!, { bot: one.id, asked, words: wantsScreen(said.text) ? `${plainly(said.text)} Actívasela en su chat.`.trim() : plainly(said.text) || 'Mira a ver qué te parece.' }, hooks, proposals) : undefined;
 			// Lo que se le pidió en el estudio y se ve allí, ya está leído.
-			if (here) one.seen = Math.max(one.seen ?? 0, said.at);
+			if (here && !wantsScreen(said.text)) one.seen = Math.max(one.seen ?? 0, said.at);
 			for (const it of proposals) if (it !== hinted) this.offer(it);
 		}
 	}

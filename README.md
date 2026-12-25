@@ -17,6 +17,8 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 - **Las llamadas.** Se habla con un bot o un grupo y se le oye con la voz del dispositivo. Lo dicho va por el mismo camino que un mensaje
   escrito y queda en el chat. Entender lo que se dice lo hace el navegador: donde no sabe, en la llamada se escribe.
 - **La pantalla de un bot.** Se ve junto a su chat, se toma y se devuelve, si el equipo que lo mueve tiene pantalla que darle.
+  Es la suya de botzcore, en la máquina en que contesta. Hasta que la persona no se la activa no la tiene: el bot la pide en el chat y
+  Tarima enseña qué supone y un botón. Nunca se activa sola, tampoco en una automatización.
 - **Lo que proponen.** Con cada mensaje va cómo está el canal, y el bot puede acabar el suyo con un bloque que Tarima entiende
   (`src/desk/pact.ts`): un guion, textos por red, portadas, ideas, fechas, tareas, un plan. Se propone o se hace según sus permisos.
 - **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore, y se ven desde cualquier aparato de la persona.

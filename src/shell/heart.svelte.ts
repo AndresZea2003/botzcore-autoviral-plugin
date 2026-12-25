@@ -6,7 +6,7 @@ import { SvelteMap } from 'svelte/reactivity';
 // Cada bot del equipo tiene una conversación propia de Tarima, que es una sesión suya en botzcore.
 
 /** Un bot, con lo que aquí se lee de él. */
-export type Core = { id: string; name: string; created: number; rules: string; look?: string | null };
+export type Core = { id: string; name: string; created: number; rules: string; look?: string | null; /** En qué máquina contesta, si se le dio una. */ machine?: string | null };
 /** Un archivo que un bot señala en lo que dice. */
 export type Pointed = { name: string; kind: string; size: number };
 export type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; pointed?: Pointed[]; files?: Attached[] };
@@ -19,6 +19,8 @@ export type Talk = {
 	bot: string;
 	session: string;
 	name: string | null;
+	/** La máquina en que se contesta: la de la primera vez que se le dijo algo. */
+	machine?: string | null;
 	spoken: Said[];
 	/** Si ya se sabe lo que se dijo en ella. */
 	read: boolean;
@@ -31,7 +33,10 @@ export type Talk = {
 };
 
 type Link = 'reaching' | 'open' | 'away';
-type Session = { id: string; bot: string; name: string | null };
+type Session = { id: string; bot: string; name: string | null; machine?: string | null };
+type Which = 'browser' | 'computer';
+/** Cómo está la pantalla de un bot. `none`: sin activar, que es como está hasta que la persona se la da. */
+export type Power = 'on' | 'off' | 'none' | { why: string };
 type Told =
 	| { tell: 'sessions'; bot: string; sessions: Session[] }
 	| { tell: 'begun'; session: Session }
@@ -50,17 +55,22 @@ interface Engine {
 	readonly wholes: Record<string, string>;
 	put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached>;
 	bring(bot: string, file: Attached, requested?: boolean): Promise<void>;
-	/** Lo que se ve en la pantalla de un bot, en directo. No todas las versiones de botzcore lo dan. */
-	/** Si este equipo tiene pantalla que darles a sus bots. */
+	/** Si este equipo tiene pantalla que darles a sus bots, y cómo va la instalación de lo que hace falta. */
 	readonly desktop?: boolean;
-	watchDesktop?(bot: string, preview: boolean, receive: (data: string | Blob | Uint8Array) => void | Promise<void>, closed: (why?: string) => void): Channel;
-	desktopCommand?(bot: string, action: 'status' | 'open' | 'browser'): Promise<{ said: { assigned: boolean; running: boolean } } | { refused: string }>;
+	readonly desktopSetup?: string;
+	/** Si ahí cada bot tiene dos sitios, su navegador y un mini PC, y hay que decir de cuál se habla. */
+	readonly both?: boolean;
+	/** Lo que se ve en la pantalla de un bot, en directo. No todas las versiones de botzcore lo dan. */
+	watchDesktop?(bot: string, preview: boolean, receive: (data: string | Blob | Uint8Array) => void | Promise<void>, closed: (why?: string) => void, which?: Which): Channel;
+	desktopCommand?(bot: string, action: 'status' | 'open' | 'browser', which?: Which): Promise<{ said: { assigned: boolean; running: boolean } } | { refused: string }>;
 	pointed(bot: string, spoken: string, nth: number, at?: number, most?: number, session?: string): Promise<{ bytes: Uint8Array<ArrayBuffer> } | { refused: string }>;
 }
 interface Engines {
 	readonly own: Engine;
 	/** El que guarda los datos: el de los bots. */
 	readonly data: Engine | undefined;
+	/** El motor de una máquina, si se alcanza. */
+	of?(id: string): Engine | undefined;
 	open(): () => void;
 	watch(): unknown;
 }
@@ -112,6 +122,12 @@ export const groupName = (name: string) => `${sessionName}: ${name}`.slice(0, 60
 const ours = (name: string | null) => !!name && (name === sessionName || name.startsWith(`${sessionName}: `));
 const key = (bot: string, session: string) => `${bot}/${session}`;
 const said = ({ id, by, text, at, pointed, files }: Said): Said => ({ id, by, text, at, ...(files?.length && { files: files.map(({ id, name, kind, size, preview }) => ({ id, name, kind, size, ...(preview && { preview }) })) }), ...(pointed?.length && { pointed: pointed.map(({ name, kind, size }) => ({ name, kind, size })) }) });
+
+/** Por qué una máquina no da todavía pantalla. */
+const setups: Record<string, string> = {
+	space: 'A la máquina de este bot le falta espacio para instalar su pantalla.',
+	incompatible: 'La máquina de este bot no puede darle pantalla. Elígele otra en botzcore.'
+};
 
 class Heart {
 	#engines = $state.raw<Engines>();
@@ -211,10 +227,10 @@ class Heart {
 		if (told.tell === 'replying') talk.replying = told.text;
 		if (told.tell === 'replied') Object.assign(talk, { replying: undefined, ended: talk.ended + 1, why: told.why ? words(told.why) : undefined });
 	}
-	#keep({ id, bot, name }: Session) {
+	#keep({ id, bot, name, machine }: Session) {
 		const there = this.#talks.get(key(bot, id));
-		if (there) there.name = name;
-		else this.#talks.set(key(bot, id), watched<Talk>({ bot, session: id, name, spoken: [], read: false, ended: 0 }));
+		if (there) Object.assign(there, { name, machine });
+		else this.#talks.set(key(bot, id), watched<Talk>({ bot, session: id, name, machine, spoken: [], read: false, ended: 0 }));
 	}
 
 	get #engine() {
@@ -314,27 +330,39 @@ class Heart {
 		await engine.bring(bot, file, true);
 	};
 
-	/** Si ya dijo que aquí no hay pantallas que dar. */
-	#blind = $state(false);
-	/** Si esta versión de botzcore, en este equipo, deja ver la pantalla de un bot. */
-	get watches() {
-		return typeof this.#engine?.watchDesktop === 'function' && this.#engine.desktop !== false && !this.#blind;
+	/**
+	 * El motor que tiene la pantalla de un bot: el de la máquina en que contesta en esa conversación, que no siempre es la que guarda los
+	 * datos. Si no se dice ninguna, esa.
+	 */
+	#seat(bot: string, session?: string): Engine | undefined {
+		const machine = (session && this.#talks.get(key(bot, session))?.machine) || this.bot(bot)?.machine;
+		return machine && this.#engines?.of ? this.#engines.of(machine) : this.#engine;
 	}
+	/** Si se llega a la máquina que tiene su pantalla. */
+	reaches = (bot: string, session?: string): Link => this.#seat(bot, session)?.link ?? 'away';
+	/** Si esa máquina, con su versión de botzcore, puede enseñarla. De la que no se alcanza no se sabe: se dice al preguntar. */
+	watches = (bot: string, session?: string): boolean => {
+		const engine = this.#seat(bot, session);
+		return !engine || engine.link !== 'open' || (typeof engine.watchDesktop === 'function' && (engine.desktop !== false || !!engine.desktopSetup));
+	};
 	/** Se pone a mirar la pantalla de un bot. */
-	screen(bot: string, receive: (data: string | Blob) => void | Promise<void>, closed: () => void): Channel | undefined {
-		const engine = this.#engine;
+	screen(bot: string, session: string | undefined, receive: (data: string | Blob) => void | Promise<void>, closed: () => void): Channel | undefined {
+		const engine = this.#seat(bot, session);
 		if (!engine?.watchDesktop || engine.link !== 'open') return;
-		return engine.watchDesktop(bot, false, (data) => (data instanceof Uint8Array ? undefined : receive(data)), closed);
+		return engine.watchDesktop(bot, false, (data) => (data instanceof Uint8Array ? undefined : receive(data)), closed, engine.both ? 'browser' : undefined);
 	}
-	/** Si la pantalla de un bot está encendida, y la enciende si se le pide. Por qué no, si no se pudo. */
-	async power(bot: string, open = false): Promise<'on' | 'off' | { why: string }> {
-		const answer = await this.#engine?.desktopCommand?.(bot, open ? 'open' : 'status').catch(() => undefined);
-		if (!answer) return { why: words('away') };
+	/** Cómo está la pantalla de un bot. Con `open`, se la da y la enciende: solo cuando la persona lo pide. */
+	async power(bot: string, session?: string, open = false): Promise<Power> {
+		const engine = this.#seat(bot, session);
+		if (!engine || engine.link !== 'open') return { why: 'La máquina en que contesta este bot está sin conexión: enciéndela, o elígele otra en botzcore.' };
+		if (engine.desktopSetup && engine.desktopSetup !== 'ready') return { why: setups[engine.desktopSetup] ?? 'Su pantalla se está instalando en esa máquina. Espera unos minutos.' };
+		const answer = await engine.desktopCommand?.(bot, open ? 'open' : 'status', engine.both ? 'browser' : undefined).catch(() => undefined);
+		if (!answer) return { why: 'La máquina de este bot no respondió. Inténtalo otra vez.' };
 		if ('refused' in answer) {
-			if (answer.refused === 'denied') this.#blind = true;
-			return { why: words(answer.refused) };
+			if (answer.refused === 'busy') return { why: 'El bot está con otra cosa: espera a que termine y vuelve a intentarlo.' };
+			return { why: answer.refused === 'denied' ? 'La máquina de este bot no puede darle pantalla, o tu acceso no lo permite.' : words(answer.refused) };
 		}
-		return answer.said.running ? 'on' : 'off';
+		return answer.said.running ? 'on' : answer.said.assigned ? 'off' : 'none';
 	}
 
 	/** Un archivo que un bot señaló, traído de la máquina en que está. */

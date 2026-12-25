@@ -137,7 +137,7 @@ export type About = { kind: 'pieza' | 'comentario' | 'idea' | 'salida'; id: stri
  * `offers` son las propuestas que un bot trae con lo que dice, para decidirlas ahí mismo; `pointed`, los archivos que señala, y `files`, los que
  * van con ello. `session` es la conversación de botzcore en que se dijo; `spoken`, si fue en una llamada, y `call`, si es una llamada, lo que duró.
  */
-export type Line = { id: string; at: number; by: Owner; text: string; about?: About; offers?: string[]; pointed?: Pointed[]; files?: Attached[]; auto?: boolean; session?: string; spoken?: boolean; call?: number };
+export type Line = { id: string; at: number; by: Owner; text: string; about?: About; offers?: string[]; pointed?: Pointed[]; files?: Attached[]; auto?: boolean; session?: string; spoken?: boolean; call?: number; /** Un bot que se quedó esperando a que se le active su pantalla. */ screen?: boolean };
 /** Con qué se reacciona a un mensaje, de entrada. */
 export const reactions = ['👍', '❤️', '😂', '😮', '🙏', '🔥'] as const;
 export type Doing = { mood: Mood; words: string };

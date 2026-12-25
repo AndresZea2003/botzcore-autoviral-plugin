@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { among, compose, heardFrom, offered, passed, plainly } from './pact.ts';
+import { among, compose, heardFrom, offered, passed, plainly, wantsScreen } from './pact.ts';
 import { blank, type Data, type Piece } from './types.ts';
 
 const at = Date.now();
@@ -66,4 +66,16 @@ test('en una llamada y en un grupo, el bot sabe dónde está, y la persona solo 
 test('quien no tiene nada que añadir en un grupo, no se lee', () => {
 	for (const text of ['PASO', 'Paso.', '**PASO**', ' «paso» ']) expect(passed(text)).toBe(true);
 	for (const text of ['Paso a paso', 'El primer paso es grabar', '']) expect(passed(text)).toBe(false);
+});
+test('entiende al bot que pide su pantalla, y no enseña lo que escribe para botzcore', () => {
+	const asks = 'Necesito mi escritorio, que está inactivo. ¿Lo activas?\n\n<!--botz:desktop-->';
+	expect(wantsScreen(asks)).toBe(true);
+	expect(wantsScreen(`${asks}\n`)).toBe(true);
+	expect(wantsScreen('Escribe `<!--botz:desktop-->` al final.')).toBe(false);
+	expect(wantsScreen(`${asks}\n\nYa no hace falta.`)).toBe(false);
+	expect(wantsScreen(block([{ hace: 'idea', titulo: 'x' }]))).toBe(false);
+	expect(plainly(asks)).toBe('Necesito mi escritorio, que está inactivo. ¿Lo activas?');
+	expect(plainly('¿Cuál?\n<!--botz:single:1-->\n- Una\n- Otra')).toBe('¿Cuál?\n\n- Una\n- Otra');
+	for (const cut of ['<', '<!', '<!--', '<!--botz:desk']) expect(plainly(`¿Lo activas?\n\n${cut}`, true)).toBe('¿Lo activas?');
+	expect(plainly('Entre 3 y 5 < 8', true)).toBe('Entre 3 y 5 < 8');
 });

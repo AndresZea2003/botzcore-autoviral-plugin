@@ -4,22 +4,25 @@
 	import { desk } from '../desk/desk.svelte';
 	import type { Bot } from '../desk/types';
 	import { heart } from '../shell/heart.svelte';
+	import type { ComponentProps } from 'svelte';
 	import Live from './Live.svelte';
 	import { shell } from './shell.svelte';
 
 	// La pantalla de un bot con lo que se hace con ella: ver en qué está, tomarla y devolverla.
-	let { bot }: { bot: Bot } = $props();
+	let { bot, room }: { bot: Bot; /** Desde qué conversación se mira. */ room: string } = $props();
+	const session = $derived(desk.talkOf(bot.id, room)?.session);
+	let power = $state<ComponentProps<typeof Live>['power']>('asking');
 
 	let live = $state<ReturnType<typeof Live>>();
 	let control = $state<'view' | 'pending' | 'mine'>('view');
 	const mine = $derived(control === 'mine');
 	const doing = $derived(desk.doingOf(bot.id) ?? desk.data.groups.map((one) => desk.doingOf(bot.id, one.id)).find(Boolean));
-	const status = $derived(mine ? `La manejas tú. ${bot.name} espera a que se la devuelvas.` : doing ? `${doing.words}…` : 'Sin nada que hacer por ahora.');
+	const status = $derived(mine ? `La manejas tú. ${bot.name} espera a que se la devuelvas.` : doing ? `${doing.words}…` : power === 'none' ? 'Sin activar.' : power === 'lost' ? 'No se ve.' : 'Sin nada que hacer por ahora.');
 
 	function take() {
 		if (!live) return;
 		if (doing || live.taken()) return shell.tell(`${bot.name} la está usando. Espera a que termine`);
-		void live.take(() => shell.tell(`No se pudo tomar la pantalla de ${bot.name}. Inténtalo otra vez`));
+		void live.take((why) => shell.tell(why || `No se pudo tomar la pantalla de ${bot.name}. Inténtalo otra vez`));
 	}
 </script>
 
@@ -27,9 +30,9 @@
 	<span class={['dot', { working: doing && !mine, mine }]}></span>
 	<p role="status">{status}</p>
 	{#if mine}<Button size="small" look="primary" label="Devolver" onclick={() => live?.release()} />
-	{:else if heart.watches}<Button size="small" look="bordered" icon={MousePointer} label="Tomar el control" disabled={control === 'pending'} onclick={take} />{/if}
+	{:else if (power === 'on' || power === 'off') && heart.watches(bot.id, session)}<Button size="small" look="bordered" icon={MousePointer} label="Tomar el control" disabled={control === 'pending'} onclick={take} />{/if}
 </div>
-<Live bind:this={live} bind:control {bot} />
+<Live bind:this={live} bind:control bind:power {bot} {session} />
 
 <style>
 	.status {

@@ -119,7 +119,7 @@
 							<span class="gap"></span>
 							{#if beside}<button type="button" class="tool" aria-label="Cerrar la pantalla" title="Cerrar la pantalla" onclick={() => see()}><X size={17} strokeWidth={1.75} /></button>{/if}
 						</header>
-						{#key seen.id}<Drive bot={seen} />{/key}
+						{#key seen.id}<Drive bot={seen} room={open.id} />{/key}
 					</div></div>
 				{/if}
 			{:else if both}

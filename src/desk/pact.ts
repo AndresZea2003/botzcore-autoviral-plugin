@@ -108,10 +108,16 @@ export function heardFrom(text: string): { text: string; mark: Mark } {
 	}
 	return { text: text.slice(0, at).trim(), mark };
 }
+/** Lo que los bots de botzcore escriben para su app y no para leerse. */
+const signs = /^[ \t]*<!--botz:[\w:-]+-->[ \t]*$/gm;
+/** Si termina pidiendo que se le active su pantalla: así lo dicen los bots de botzcore, y solo la persona se la da. */
+export const wantsScreen = (text: string): boolean => /(^|\n)[ \t]*<!--botz:desktop-->\s*$/.test(text.replace(blocks, ''));
+/** Lo que se le dice cuando ya la tiene, como lo dice botzcore. */
+export const given = 'He activado tu escritorio privado. Continúa la tarea pendiente.';
 /** Lo que dijo un bot, sin el bloque; también mientras lo está escribiendo. */
 export function plainly(text: string, live = false): string {
-	const bare = text.replace(blocks, '').replace(/```tarima(?![-\w])[\s\S]*$/, '').replace(inside, '');
-	return (live ? bare.replace(/\n*`{1,3}(t(a(r(i(ma?)?)?)?)?)?$/, '') : bare).trim();
+	const bare = text.replace(blocks, '').replace(/```tarima(?![-\w])[\s\S]*$/, '').replace(inside, '').replace(signs, '');
+	return (live ? bare.replace(/(^|\n)[ \t]*<(!(-(-[^\n]*)?)?)?$/, '').replace(/\n*`{1,3}(t(a(r(i(ma?)?)?)?)?)?$/, '') : bare).trim();
 }
 
 // Lo que trae el bloque.
