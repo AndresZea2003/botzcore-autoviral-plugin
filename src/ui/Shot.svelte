@@ -11,13 +11,12 @@
 
 	// Un archivo que el bot señala en lo que dice. Si es una imagen, se ve aquí, traída de la máquina en que está, y puede ser la portada
 	// de una pieza.
-	let { bot, spoken, nth, file }: { bot: string; spoken: string; nth: number; file: Pointed } = $props();
+	let { bot, session, spoken, nth, file }: { bot: string; session?: string; spoken: string; nth: number; file: Pointed } = $props();
 	const picture = $derived(file.kind.startsWith('image/') && file.size < 12_000_000);
 	let blob: Blob | undefined;
 	let url = $state<string>();
 	let gone = $state(false);
 	async function bring() {
-		const session = desk.talkOf(bot)?.session;
 		if (!picture || blob || !session) return;
 		try {
 			blob = await heart.fetch(bot, session, spoken, nth, file);

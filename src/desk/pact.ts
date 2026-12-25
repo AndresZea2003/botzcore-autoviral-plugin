@@ -11,7 +11,7 @@ const around = 'tarima-contexto';
 const inside = new RegExp(`\\s*${fence}${around}[\\s\\S]*?(?:${fence}|$)`, 'g');
 const blocks = /```tarima\s*\n([\s\S]*?)```/g;
 
-export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean };
+export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean; /** Dicho en una llamada. */ spoken?: boolean; /** En un grupo, lo que la persona dijo de una vez a varios: el mismo para todos. */ turn?: string };
 const short = (id: string) => id.slice(0, 8);
 const stamp = (at: number) => {
 	const day = new Date(at);
@@ -34,7 +34,7 @@ const shapes: [Deed, string][] = [
 ];
 
 /** Lo que se le manda a un bot: lo que dice la persona y, aparte, cómo está el canal. */
-export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (deed: Deed) => Permit, mark: Mark = {}): string {
+export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (deed: Deed) => Permit, mark: Mark = {}, more: string[] = []): string {
 	const now = Date.now();
 	const { kit } = data;
 	const list = (all: string[], most = 6) => all.slice(0, most).map((one) => cut(one, 160)).join(' / ');
@@ -43,6 +43,8 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (
 	const may = shapes.filter(([deed]) => can(deed) !== 'no').map(([, shape]) => shape);
 	if (mark.studio) may.unshift('{"hace":"ganchos","ganchos":["…","…","…"]}');
 	if (may.length) lines.push(`Si procede dejar algo en Tarima, acaba tu respuesta con un único bloque que empiece por ${fence}tarima y lleve una lista JSON con estos formatos, y no repitas en el texto lo que va dentro. Es una propuesta: no digas que ya está hecho ni publicado. Si solo hay que contestar, no pongas bloque.`, ...may);
+	lines.push(...more);
+	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
 	const brand = [
 		kit.promise && `Promete: ${cut(kit.promise, 240)}`, kit.audience && `Le habla a: ${cut(kit.audience, 240)}`, kit.voice.length && `Suena así: ${list(kit.voice)}`, kit.avoid.length && `Nunca dice: ${list(kit.avoid)}`,
 		kit.closings.length && `Se despide: ${list(kit.closings, 3)}`, kit.series.length && `Series: ${list(kit.series.map((one) => one.name))}`, kit.tags.length && `Etiquetas: ${list(kit.tags.map((one) => one.tags.join(' ')), 3)}`
@@ -80,6 +82,17 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (
 	if (tasks.length) lines.push(`Tareas de la persona: ${tasks.map((one) => cut(one.text, 60)).join(' / ')}`);
 
 	return `${text}\n\n${fence}${around}\n${cut(lines.join('\n').replaceAll(fence, "'''").replace(`'''tarima y`, `${"`".repeat(3)}tarima y`), 9000)}\n${fence}`;
+}
+
+/** Lo que un bot contesta en un grupo cuando no tiene nada que añadir: no se enseña. */
+export const passed = (text: string) => /^[\s"«(*_]*paso[\s.!»")*_]*$/i.test(text);
+/** Lo que necesita saber un bot para hablar en un grupo: quién está y lo que se ha dicho desde que habló. */
+export function among(name: string, others: { name: string; does: string }[], said: { who: string; text: string }[], must: boolean): string[] {
+	return [
+		`Hablas en un grupo, «${cut(name, 60)}», con la persona y con estos bots: ${others.map((one) => `${one.name}${one.does ? ` (${cut(one.does, 60)})` : ''}`).join(', ')}. Habla solo por ti, sin poner tu nombre delante, y aporta lo de tu oficio sin repetir lo que ya se dijo.`,
+		...(said.length ? ['Lo último que se dijo en el grupo:', ...said.slice(-10).map((one) => `${one.who}: ${cut(one.text.replace(/\s+/g, ' '), 500)}`)] : []),
+		...(must ? [] : ['Si no tienes nada que añadir, contesta solo: PASO'])
+	];
 }
 
 /** Lo que dijo la persona, sin lo que se le añadió, y de qué iba. */

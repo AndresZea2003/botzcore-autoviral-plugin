@@ -1,5 +1,5 @@
 import type { Look, Mood } from '@botzcore/ui';
-import type { Pointed } from '../shell/heart.svelte';
+import type { Attached, Pointed } from '../shell/heart.svelte';
 
 // Lo que hay en el taller de un canal: ideas, piezas, publicaciones, comentarios, resultados, la marca y los bots.
 
@@ -78,7 +78,7 @@ export type Series = { name: string; said: string; ink: Ink };
 /** Lo que hace que una pieza se reconozca como de este canal. Lo leen todos los bots. */
 export type Kit = { promise: string; audience: string; voice: string[]; avoid: string[]; colors: { name: string; value: string }[]; tags: { name: string; tags: string[] }[]; closings: string[]; series: Series[] };
 
-export type Task = { id: string; piece?: string; text: string; due: number; done: boolean; doneAt?: number; /** Si es un paso del plan de crecimiento. */ goal?: string };
+export type Task = { id: string; piece?: string; text: string; due: number; done: boolean; doneAt?: number; /** Si va antes que nada, aunque no toque hoy. */ urgent?: boolean; /** Si es un paso del plan de crecimiento. */ goal?: string };
 /** A dónde se quiere llegar: cuántos seguidores nuevos, desde cuándo y hasta cuándo. Sus pasos son tareas. */
 export type Goal = { id: string; bot: string; follows: number; since: number; until: number };
 
@@ -117,10 +117,15 @@ export type Craft = 'guionista' | 'miniaturas' | 'productor' | 'publicador' | 'c
  * Un bot de botzcore en el equipo de este canal: `id` es el suyo allí. Lo que es (su nombre, su cara, sus reglas) lo guarda botzcore; aquí, a
  * qué se dedica en el canal. `alone`, lo que hace sin pedir permiso; `never`, lo que no puede ni proponer, y `paused`, si está en pausa.
  * `session` es la conversación que Tarima tiene con él, `heard` y `seen`, cuándo se dijo lo último suyo que ya se atendió y lo último que la persona leyó.
+ * `voice` es la voz con que habla en las llamadas, y `calls`, las últimas que hubo.
  */
-export type Member = { id: string; name: string; does: string; area?: Area; craft?: Craft; alone?: Deed[]; never?: Deed[]; paused?: boolean; session?: string; heard?: number; seen?: number };
+export type Member = { id: string; name: string; does: string; area?: Area; craft?: Craft; alone?: Deed[]; never?: Deed[]; paused?: boolean; voice?: string; session?: string; heard?: number; seen?: number; calls?: Called[] };
+/** Una llamada que hubo: cuándo acabó y cuánto duró. */
+export type Called = { id: string; at: number; seconds: number };
+/** Varios bots que hablan de algo a la vez, con la persona. `sessions` es la conversación que cada uno tiene para eso en botzcore. */
+export type Group = { id: string; name: string; bots: string[]; since: number; sessions: Record<string, string>; seen?: number; calls?: Called[] };
 /** Un miembro del equipo con lo que botzcore sabe de él. `here`, si sigue existiendo allí. */
-export type Bot = Omit<Member, 'session' | 'heard' | 'seen'> & { look: Look; rules: string[]; here: boolean };
+export type Bot = Omit<Member, 'session' | 'heard' | 'seen' | 'calls'> & { look: Look; rules: string[]; here: boolean };
 /** Cuántas letras caben en el nombre de un bot: las mismas que en botzcore. */
 export const nameLength = 32;
 /** Quien lleva algo: la persona (`yo`) o uno de sus bots, por su id. */
@@ -128,11 +133,16 @@ export type Owner = string;
 
 /** Algo de lo que se habla con un bot sin salir de donde se está: qué es, y lo que se le señala de ello. Una copia, por si se borra. */
 export type About = { kind: 'pieza' | 'comentario' | 'idea' | 'salida'; id: string; title: string; said: string[] };
-/** `offers` son las propuestas que un bot trae con lo que dice, para decidirlas ahí mismo; `pointed`, los archivos que señala. */
-export type Line = { id: string; at: number; by: Owner; text: string; about?: About; offers?: string[]; pointed?: Pointed[]; auto?: boolean };
+/**
+ * `offers` son las propuestas que un bot trae con lo que dice, para decidirlas ahí mismo; `pointed`, los archivos que señala, y `files`, los que
+ * van con ello. `session` es la conversación de botzcore en que se dijo; `spoken`, si fue en una llamada, y `call`, si es una llamada, lo que duró.
+ */
+export type Line = { id: string; at: number; by: Owner; text: string; about?: About; offers?: string[]; pointed?: Pointed[]; files?: Attached[]; auto?: boolean; session?: string; spoken?: boolean; call?: number };
+/** Con qué se reacciona a un mensaje, de entrada. */
+export const reactions = ['👍', '❤️', '😂', '😮', '🙏', '🔥'] as const;
 export type Doing = { mood: Mood; words: string };
-/** La conversación con un bot: lleva su id. */
-export type Room = { id: string; bots: string[]; said: Line[]; unread?: number };
+/** La conversación con un bot, que lleva su id, o la de un grupo, que tiene nombre. */
+export type Room = { id: string; name?: string; bots: string[]; said: Line[]; unread?: number };
 
 /** Lo que pone en marcha una automatización. */
 export const triggers = [
@@ -180,9 +190,9 @@ export const deedOf = (one: Pick<Proposal, 'does'>): Deed => (one.does === 'text
  * Todo lo que Tarima guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
  * hicieron, y `photos`, las que hay guardadas aparte.
  */
-export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[] };
+export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[] };
 /** Un canal por estrenar. */
 export const blank = (): Data => ({
-	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [],
+	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], groups: [], reacted: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [],
 	kit: { promise: '', audience: '', voice: [], avoid: [], colors: [], tags: [], closings: [], series: [] }
 });

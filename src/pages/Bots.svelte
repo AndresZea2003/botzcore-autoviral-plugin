@@ -33,7 +33,7 @@
 				{#each bots as { bot, asks } (bot.id)}
 					<li class="sheet">
 						<a class="bot" href={at(`/bots?bot=${bot.id}`)}>
-							<span class={['face', { away: bot.paused || !bot.here }]}><Avatar avatar={bot.look} seed={seedOf(bot.id)} size={64} mood={desk.doingOf(bot.id)?.mood ?? 'idle'} quiet still={bot.paused || !bot.here} /></span>
+							<span class={['face', { away: bot.paused || !bot.here }]}><Avatar avatar={bot.look} seed={seedOf(bot.id)} size={64} mood={desk.showing(bot.id)?.mood ?? 'idle'} quiet still={bot.paused || !bot.here} /></span>
 							<span class="who">
 								<strong class="cut">{bot.name}</strong>
 								<span class="quiet cut">{bot.does || areaName(areaOf(bot))}</span>

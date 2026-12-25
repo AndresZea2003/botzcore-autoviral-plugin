@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { compose, heardFrom, offered, plainly } from './pact.ts';
+import { among, compose, heardFrom, offered, passed, plainly } from './pact.ts';
 import { blank, type Data, type Piece } from './types.ts';
 
 const at = Date.now();
@@ -54,4 +54,16 @@ test('lo que no cuadra, sobra', () => {
 	none([{ hace: 'guion', pieza: 'no-existe', guion: [{ dice: 'x' }] }, { hace: 'borrar' }, { hace: 'idea' }, null, 7]);
 	none([{ hace: 'mover', pieza: piece.id, a: 'luna' }, { hace: 'plan', seguidores: -3, hasta: 'ayer', pasos: [] }]);
 	expect(offered('```tarima\n{roto\n```', from, data()).proposals).toEqual([]);
+});
+test('en una llamada y en un grupo, el bot sabe dónde está, y la persona solo lee lo suyo', () => {
+	const sent = compose('¿Qué subo hoy?', data(), { does: 'guiones' }, () => 'no', { spoken: true, turn: 't1' }, among('El viernes', [{ name: 'Nico', does: 'portadas' }], [{ who: 'Nico', text: 'Yo ``` haría\nel pan' }], false));
+	expect(sent).toContain('Esto es una llamada');
+	expect(sent).toContain('Nico (portadas)');
+	expect(sent).toContain('PASO');
+	expect(sent.match(/```/g)?.length).toBe(2);
+	expect(heardFrom(sent)).toEqual({ text: '¿Qué subo hoy?', mark: { spoken: true, turn: 't1' } });
+});
+test('quien no tiene nada que añadir en un grupo, no se lee', () => {
+	for (const text of ['PASO', 'Paso.', '**PASO**', ' «paso» ']) expect(passed(text)).toBe(true);
+	for (const text of ['Paso a paso', 'El primer paso es grabar', '']) expect(passed(text)).toBe(false);
 });

@@ -46,7 +46,7 @@
 		{/each}
 	</nav>
 	<div class="last">
-		<button type="button" class="way" title={shell.dock ? undefined : 'Configuración'} onclick={() => (leave(), (shell.settings = 'aspecto'))}>
+		<button type="button" class="way" title={shell.dock ? undefined : 'Configuración'} onclick={() => (leave(), (shell.settings = 'cuenta'))}>
 			<span class="sign"><Settings size={17} strokeWidth={1.75} /></span>
 			<span class="name">Configuración</span>
 		</button>

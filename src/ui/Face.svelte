@@ -5,7 +5,7 @@
 	// La cara de quien lleva o hizo algo: la de un bot, la de la persona o la inicial de quien escribe.
 	let { who, name = '', size = 24, still = true, live = false }: { who: string; name?: string; size?: number; still?: boolean; /** Si se le ve lo que está haciendo: solo donde importa, que moverlos a todos cuesta. */ live?: boolean } = $props();
 	const bot = $derived(desk.bot(who));
-	const now = $derived(live && bot ? desk.doingOf(bot.id) : undefined);
+	const now = $derived(live && bot ? desk.showing(bot.id) : undefined);
 	/** Cada uno, de un color suyo que sale de su nombre: se le reconoce en la lista antes de leerlo. */
 	const hue = $derived([...name].reduce((sum, one) => (sum * 31 + one.codePointAt(0)!) % 360, 7));
 </script>

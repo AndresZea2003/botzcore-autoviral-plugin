@@ -16,3 +16,10 @@ class Given {
 }
 
 export const given = new Given();
+
+/** Dónde está botzcore: la página lo dice cuando «/» no es él. */
+const base = () => document.querySelector<HTMLMetaElement>('meta[name="botzcore"]')?.content || '/';
+/** Abre botzcore. */
+export const home = () => (base() === '/' ? given.go('/') : location.assign(base()));
+/** Sale a entrar otra vez, y vuelve aquí. */
+export const signIn = () => location.assign(`${base().replace(/\/*$/, '/')}login?to=${encodeURIComponent(location.pathname + location.search)}`);

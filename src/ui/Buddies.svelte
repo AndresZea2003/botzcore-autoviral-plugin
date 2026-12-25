@@ -31,7 +31,7 @@
 		new Proxy(presence, {
 			get(all, key) {
 				if (key === 'working') return false;
-				if (key === 'mood') return desk.doingOf(bot.id)?.mood ?? all.mood;
+				if (key === 'mood') return desk.doingOf(bot.id, room.id)?.mood ?? all.mood;
 				const value = Reflect.get(all, key, all);
 				return typeof value === 'function' ? value.bind(all) : value;
 			}

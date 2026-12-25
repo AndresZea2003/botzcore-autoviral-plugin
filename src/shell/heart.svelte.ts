@@ -1,4 +1,4 @@
-import { looksOwed } from '@botzcore/ui';
+import { looksOwed, previewOf, type AccountPasskey, type AccountSession } from '@botzcore/ui';
 import { SvelteMap } from 'svelte/reactivity';
 
 // Los bots de verdad: los de la persona en botzcore, en la máquina que guarda sus datos. Se habla con ese motor como lo hace la app de
@@ -9,7 +9,11 @@ import { SvelteMap } from 'svelte/reactivity';
 export type Core = { id: string; name: string; created: number; rules: string; look?: string | null };
 /** Un archivo que un bot señala en lo que dice. */
 export type Pointed = { name: string; kind: string; size: number };
-export type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; pointed?: Pointed[] };
+export type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; pointed?: Pointed[]; files?: Attached[] };
+/** Un archivo que va con algo que se dice: `preview` es su imagen pequeña, si la tiene. */
+export type Attached = { id: string; name: string; kind: string; size: number; preview?: string };
+/** La línea con la pantalla de un bot. */
+export type Channel = { send(message: string): void; close(): void };
 /** Una conversación con un bot. */
 export type Talk = {
 	bot: string;
@@ -42,6 +46,15 @@ interface Engine {
 	readonly listed: boolean;
 	connect(): Promise<string | undefined>;
 	ask(ask: { ask: string; [more: string]: unknown }): Promise<string | undefined>;
+	/** Los archivos que ya están enteros en esta página, por su id: de dónde se ven. */
+	readonly wholes: Record<string, string>;
+	put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached>;
+	bring(bot: string, file: Attached, requested?: boolean): Promise<void>;
+	/** Lo que se ve en la pantalla de un bot, en directo. No todas las versiones de botzcore lo dan. */
+	/** Si este equipo tiene pantalla que darles a sus bots. */
+	readonly desktop?: boolean;
+	watchDesktop?(bot: string, preview: boolean, receive: (data: string | Blob | Uint8Array) => void | Promise<void>, closed: (why?: string) => void): Channel;
+	desktopCommand?(bot: string, action: 'status' | 'open' | 'browser'): Promise<{ said: { assigned: boolean; running: boolean } } | { refused: string }>;
 	pointed(bot: string, spoken: string, nth: number, at?: number, most?: number, session?: string): Promise<{ bytes: Uint8Array<ArrayBuffer> } | { refused: string }>;
 }
 interface Engines {
@@ -56,6 +69,16 @@ type Client = {
 	Engines: new (own: Engine, tending?: { listed?: object; far?: Map<string, Engine>; line?: (where: object) => Engine }) => Engines;
 	here(at?: string): object;
 	unknown(where: object): object;
+	self?(): Promise<{ since?: number }>;
+	passkeys?(): Promise<AccountPasskey[]>;
+	addPasskey?(): Promise<void>;
+	removePasskey?(id: string): Promise<void>;
+	canMakePasskeys?(): boolean;
+	openSessions?(): Promise<AccountSession[]>;
+	closeSession?(token: string): Promise<void>;
+	closeOthers?(): Promise<void>;
+	Stale?: new () => Error;
+	declined?: (wrong: unknown) => boolean;
 };
 
 function watched<T extends object>(value: T): T {
@@ -84,8 +107,11 @@ export function words(why: string): string {
 
 /** Cómo se llama en botzcore la conversación de Tarima con un bot. */
 export const sessionName = 'Tarima';
+/** Y la de un grupo, que cada uno de los suyos tiene la suya. */
+export const groupName = (name: string) => `${sessionName}: ${name}`.slice(0, 60);
+const ours = (name: string | null) => !!name && (name === sessionName || name.startsWith(`${sessionName}: `));
 const key = (bot: string, session: string) => `${bot}/${session}`;
-const said = ({ id, by, text, at, pointed }: Said): Said => ({ id, by, text, at, ...(pointed?.length && { pointed: pointed.map(({ name, kind, size }) => ({ name, kind, size })) }) });
+const said = ({ id, by, text, at, pointed, files }: Said): Said => ({ id, by, text, at, ...(files?.length && { files: files.map(({ id, name, kind, size, preview }) => ({ id, name, kind, size, ...(preview && { preview }) })) }), ...(pointed?.length && { pointed: pointed.map(({ name, kind, size }) => ({ name, kind, size })) }) });
 
 class Heart {
 	#engines = $state.raw<Engines>();
@@ -95,8 +121,14 @@ class Heart {
 	#of?: Engine;
 	#asked = new Set<string>();
 	#begun?: Session;
+	/** De qué bots se saben ya sus conversaciones: antes, no se empieza otra. */
+	#listed = new Set<string>();
 	/** De qué bots se quieren las conversaciones: los del equipo, y no todos los de la persona. */
 	#wanted = $state.raw<string[]>([]);
+	/** Lo que botzcore da a sus apps: aquí, para la cuenta. */
+	client = $state.raw<Client>();
+	/** Con qué cuenta se entró, si esta versión de botzcore lo dice. */
+	account = $state.raw<{ email: string; owner: boolean }>();
 	/** Si no se pudo ni empezar. */
 	lost = $state(false);
 
@@ -106,6 +138,7 @@ class Heart {
 	async #begin() {
 		const from = (path: string) => import(/* @vite-ignore */ new URL(path, location.origin).href) as Promise<Client>;
 		const client = await from('/client.js').catch(() => from('/door/client.js'));
+		this.client = client;
 		const line = (where: object) => {
 			const engine: Engine = new client.Engine(where, { known: watched(client.unknown(where)), heard: (told) => this.#hear(engine, told), owed: looksOwed });
 			return engine;
@@ -124,6 +157,7 @@ class Heart {
 					this.#of = engine;
 					this.#talks.clear();
 					this.#asked.clear();
+					this.#listed.clear();
 				}
 				if (engine?.link !== 'open' || !engine.listed) return void this.#asked.clear();
 				for (const bot of this.#wanted) {
@@ -146,8 +180,9 @@ class Heart {
 			const there = new Set(told.sessions.map(({ id }) => key(told.bot, id)));
 			for (const [at, talk] of this.#talks) if (talk.bot === told.bot && !there.has(at)) this.#talks.delete(at);
 			if (!this.#wanted.includes(told.bot)) return;
+			this.#listed.add(told.bot);
 			for (const one of told.sessions) {
-				if (one.name !== sessionName) continue;
+				if (!ours(one.name)) continue;
 				this.#keep(one);
 				const at = key(one.bot, one.id);
 				if (this.#asked.has(at)) continue;
@@ -157,7 +192,7 @@ class Heart {
 			return;
 		}
 		if (told.tell === 'begun') {
-			if (told.session.name !== sessionName) return;
+			if (!ours(told.session.name)) return;
 			this.#begun = told.session;
 			this.#keep(told.session);
 			this.#asked.add(key(told.session.bot, told.session.id));
@@ -198,7 +233,10 @@ class Heart {
 	}
 	bot = (id: string) => this.bots.find((one) => one.id === id);
 	/** La conversación de Tarima con un bot: la que se dice o, si no está, la última que hay. */
-	talk = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined) ?? [...this.#talks.values()].filter((one) => one.bot === bot).sort((a, b) => (a.session < b.session ? 1 : -1))[0];
+	talk = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined) ?? [...this.#talks.values()].filter((one) => one.bot === bot && one.name === sessionName).sort((a, b) => (a.session < b.session ? 1 : -1))[0];
+
+	/** La de un grupo, que se busca por la suya y por ninguna otra. */
+	talkIn = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined);
 
 	async #do(ask: { ask: string; [more: string]: unknown }) {
 		const engine = this.#engine;
@@ -227,29 +265,77 @@ class Heart {
 	rule = (bot: string, rules: string) => this.#do({ ask: 'bot.rule', bot, rules });
 	#opening = new Map<string, Promise<string>>();
 	/** La conversación de Tarima con un bot, que se empieza si no la hay. */
-	converse(bot: string): Promise<string> {
-		const had = this.#opening.get(bot);
+	converse(bot: string, name = sessionName, session?: string): Promise<string> {
+		const which = `${bot}/${name}`;
+		const had = this.#opening.get(which);
 		if (had) return had;
 		const opening = (async () => {
-			const there = this.talk(bot);
+			for (let tries = 0; tries < 50 && !this.#listed.has(bot); tries++) await new Promise((done) => setTimeout(done, 100));
+			const there = name === sessionName ? this.talk(bot, session) : this.talkIn(bot, session);
 			if (there) return there.session;
 			this.#begun = undefined;
-			await this.#do({ ask: 'session.begin', bot, name: sessionName });
+			await this.#do({ ask: 'session.begin', bot, name });
 			const begun = this.#begun as Session | undefined;
 			if (begun?.bot !== bot) throw new Error(words('missing'));
 			return begun.id;
-		})().finally(() => this.#opening.delete(bot));
-		this.#opening.set(bot, opening);
+		})().finally(() => this.#opening.delete(which));
+		this.#opening.set(which, opening);
 		return opening;
 	}
-	say(bot: string, session: string, text: string) {
+	say(bot: string, session: string, text: string, files: Attached[] = []) {
 		const talk = this.#talks.get(key(bot, session));
 		if (talk) talk.why = undefined;
-		return this.#do({ ask: 'chat.say', bot, session, text });
+		return this.#do({ ask: 'chat.say', bot, session, text, ...(files.length && { files }) });
 	}
 	stop = (bot: string, session: string) => this.#do({ ask: 'chat.stop', bot, session });
 	/** La quita: botzcore la guarda treinta días en su papelera. */
 	end = (bot: string, session: string) => this.#do({ ask: 'session.remove', bot, session });
+
+	/** Pregunta con qué cuenta se entró. */
+	async who() {
+		const answer = await fetch('/door/account', { cache: 'no-store', headers: { accept: 'application/json' } }).catch(() => undefined);
+		const told = answer?.ok ? ((await answer.json().catch(() => undefined)) as { email?: string; owner?: boolean } | undefined) : undefined;
+		if (told?.email) this.account = { email: told.email, owner: !!told.owner };
+	}
+
+	/** Deja un archivo en botzcore, para decirlo con un mensaje. `held` cuenta cuánto lleva. */
+	async put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached> {
+		const engine = this.#engine;
+		if (engine?.link !== 'open') throw new Error(words('away'));
+		const [kept, preview] = await Promise.all([engine.put(bot, file, held), previewOf(file).catch(() => undefined)]);
+		return { ...kept, ...(preview && { preview }) };
+	}
+	/** De dónde se ve entero un archivo de lo dicho, si ya está aquí. */
+	whole = (id: string): string | undefined => this.#engine?.wholes[id];
+	/** Lo trae. */
+	bring = async (bot: string, file: Attached): Promise<void> => {
+		const engine = this.#engine;
+		if (engine?.link !== 'open') throw new Error(words('away'));
+		await engine.bring(bot, file, true);
+	};
+
+	/** Si ya dijo que aquí no hay pantallas que dar. */
+	#blind = $state(false);
+	/** Si esta versión de botzcore, en este equipo, deja ver la pantalla de un bot. */
+	get watches() {
+		return typeof this.#engine?.watchDesktop === 'function' && this.#engine.desktop !== false && !this.#blind;
+	}
+	/** Se pone a mirar la pantalla de un bot. */
+	screen(bot: string, receive: (data: string | Blob) => void | Promise<void>, closed: () => void): Channel | undefined {
+		const engine = this.#engine;
+		if (!engine?.watchDesktop || engine.link !== 'open') return;
+		return engine.watchDesktop(bot, false, (data) => (data instanceof Uint8Array ? undefined : receive(data)), closed);
+	}
+	/** Si la pantalla de un bot está encendida, y la enciende si se le pide. Por qué no, si no se pudo. */
+	async power(bot: string, open = false): Promise<'on' | 'off' | { why: string }> {
+		const answer = await this.#engine?.desktopCommand?.(bot, open ? 'open' : 'status').catch(() => undefined);
+		if (!answer) return { why: words('away') };
+		if ('refused' in answer) {
+			if (answer.refused === 'denied') this.#blind = true;
+			return { why: words(answer.refused) };
+		}
+		return answer.said.running ? 'on' : 'off';
+	}
 
 	/** Un archivo que un bot señaló, traído de la máquina en que está. */
 	async fetch(bot: string, session: string, spoken: string, nth: number, file: Pointed): Promise<Blob> {

@@ -34,3 +34,20 @@ export function strongest(posts: Post[]) {
 		if (hour !== undefined) return { net, hour };
 	}
 }
+
+/** Cómo va el mes: lo que se ha visto lo publicado en él, frente a lo del mes pasado hasta el mismo día. */
+export type Month = { now: number; before: number; follows: number; many: number; /** Más, menos o igual; nada, si no hay con qué comparar. */ going?: 'mejor' | 'igual' | 'peor'; /** De cuántos en cuántos cambia, de 0 a 1. */ by: number };
+export function monthOf(posts: Post[], today = new Date()): Month {
+	const first = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+	const last = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+	// El mes pasado pudo ser más corto: hasta su último día.
+	const days = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+	const until = new Date(last.getFullYear(), last.getMonth(), Math.min(today.getDate(), days) + 1).getTime();
+	const seen = posts.filter((one) => one.stats);
+	const mine = seen.filter((one) => one.at >= first && one.at <= today.getTime());
+	const theirs = seen.filter((one) => one.at >= last.getTime() && one.at < until && one.at < first);
+	const views = (all: Post[]) => all.reduce((sum, one) => sum + one.stats!.views, 0);
+	const [now, before] = [views(mine), views(theirs)];
+	const by = before ? now / before - 1 : 0;
+	return { now, before, many: mine.length, follows: mine.reduce((sum, one) => sum + one.stats!.follows, 0), by: Math.abs(by), ...(before && now && { going: Math.abs(by) < 0.05 ? 'igual' : by > 0 ? 'mejor' : 'peor' }) };
+}

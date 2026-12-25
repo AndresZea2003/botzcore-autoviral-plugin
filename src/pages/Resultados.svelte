@@ -11,6 +11,7 @@
 	import Cover from '../ui/Cover.svelte';
 	import Growth from '../ui/Growth.svelte';
 	import Head from '../ui/Head.svelte';
+	import Month from '../ui/Month.svelte';
 	import NetMark from '../ui/NetMark.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import { given } from '../shell/given.svelte';
@@ -72,6 +73,7 @@
 			{#if desk.out.length}{@render missing()}{/if}
 			<Growth />
 		{:else}
+			<Month />
 			<Growth />
 			{@render missing()}
 			{#if series || strong || opening}<section aria-label="Qué repetir">

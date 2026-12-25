@@ -7,19 +7,20 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
 	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
+	import Users from '@lucide/svelte/icons/users';
 	import Workflow from '@lucide/svelte/icons/workflow';
 	import { desk } from '../desk/desk.svelte';
 	import { lens } from './lens';
 	import Options, { type Option } from './Options.svelte';
 	import { shell } from './shell.svelte';
-	import { at, page } from '../shell/route.svelte';
+	import { at, goto, page } from '../shell/route.svelte';
 
 	// En el teléfono, lo de arriba: volver al canal desde lo que cuelga de su pantalla, y buscar y crear. Flota, y lo
 	// que se desliza pasa por debajo.
 	const path = $derived(page.url.pathname);
 	const under = $derived(['/marca', '/automatizaciones', '/bots'].includes(path));
 	/** Lo de la pantalla en que se está va primero. */
-	const near = $derived(({ '/ideas': ['idea', 'pieza'], '/calendario': ['programar'], '/automatizaciones': ['automatizacion'], '/bots': ['bot'], '/equipo': ['bot'], '/comentarios': ['comentario'] } as Record<string, string[]>)[path] ?? ['pieza', 'idea']);
+	const near = $derived(({ '/ideas': ['idea', 'pieza'], '/calendario': ['programar'], '/automatizaciones': ['automatizacion'], '/bots': ['bot'], '/equipo': ['grupo', 'bot'], '/comentarios': ['comentario'] } as Record<string, string[]>)[path] ?? ['pieza', 'idea']);
 	const makes = $derived.by<Option[][]>(() => {
 		const bots = desk.bots.length;
 		const all: Option[] = [
@@ -28,7 +29,8 @@
 			{ value: 'programar', label: 'Programar una publicación', icon: CalendarPlus },
 			{ value: 'comentario', label: 'Traer un comentario', icon: MessageSquarePlus },
 			...(bots ? [{ value: 'automatizacion', label: 'Nueva automatización', icon: Workflow }] : []),
-			{ value: 'bot', label: 'Nuevo bot', icon: Bot }
+			{ value: 'bot', label: 'Nuevo bot', icon: Bot },
+			...(bots > 1 ? [{ value: 'grupo', label: 'Nuevo grupo', icon: Users }] : [])
 		];
 		return [near.flatMap((one) => all.find((other) => other.value === one) ?? []), all.filter((one) => !near.includes(one.value))].filter((one) => one.length);
 	});
@@ -38,6 +40,7 @@
 		else if (what === 'programar') shell.plan = {};
 		else if (what === 'automatizacion') shell.recipe = {};
 		else if (what === 'comentario') shell.pasting = true;
+		else if (what === 'grupo') void goto('/equipo').then(() => (shell.making = 'grupo'));
 		else shell.making = 'bot';
 	}
 </script>

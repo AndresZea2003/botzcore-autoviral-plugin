@@ -31,6 +31,8 @@
 	import PieceForm from './ui/PieceForm.svelte';
 	import PlanForm from './ui/PlanForm.svelte';
 	import RecipeForm from './ui/RecipeForm.svelte';
+	import CallMini from './ui/CallMini.svelte';
+	import CallScreen from './ui/CallScreen.svelte';
 	import Settings from './ui/Settings.svelte';
 	import { shell } from './ui/shell.svelte';
 	import Side from './ui/Side.svelte';
@@ -75,7 +77,7 @@
 	$effect(() => heart.follow(team));
 	$effect(() => {
 		if (desk.phase !== 'ready') return;
-		void [heart.bots.map((one) => one.name), team.map((id) => { const talk = desk.talkOf(id); return [talk?.read, talk?.ended, talk?.spoken.length]; }), desk.troubles, desk.helping];
+		void [heart.bots.map((one) => one.name), [...team.map((id) => desk.talkOf(id)), ...desk.data.groups.flatMap((one) => one.bots.map((bot) => desk.talkOf(bot, one.id)))].map((talk) => [talk?.read, talk?.ended, talk?.spoken.length]), desk.troubles, desk.helping];
 		untrack(() => desk.attend());
 	});
 	$effect(() => {
@@ -132,6 +134,8 @@
 		{/key}
 		<Settings />
 		<Undo />
+		<CallMini />
+		<CallScreen />
 	{/if}
 </EnvironmentProvider>
 

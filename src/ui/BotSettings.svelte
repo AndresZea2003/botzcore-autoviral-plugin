@@ -11,11 +11,12 @@
 	import UserMinus from '@lucide/svelte/icons/user-minus';
 	import { desk } from '../desk/desk.svelte';
 	import { areaOf, areas, deeds, nameLength, permits, type Bot } from '../desk/types';
-	import { given } from '../shell/given.svelte';
+	import { home } from '../shell/given.svelte';
 	import { heart } from '../shell/heart.svelte';
 	import { at } from '../shell/route.svelte';
 	import Rules from './Rules.svelte';
 	import { shell } from './shell.svelte';
+	import VoicePick from './VoicePick.svelte';
 
 	// Lo que un bot es y puede. Su nombre, su aspecto y sus reglas son de botzcore, y al cambiarlos aquí cambian allí; a qué se dedica en el
 	// canal y sus permisos son de esta app.
@@ -84,6 +85,7 @@
 							<input class="settings-input" bind:value={member.does} maxlength="60" autocomplete="off" placeholder="Por ejemplo, escribe los guiones" />
 						</TextField>
 						<TextField label="Área" group><Select bind:value={() => areaOf(member), (area) => (member.area = area)} options={[...areas]} label="Área" /></TextField>
+						<VoicePick bot={one} />
 						<ul class="settings-picks">
 							<ToggleRow name="Automatizaciones" bind:checked={() => !member.paused, (on) => (member.paused = !on)} aside={member.paused ? 'En pausa: solo contesta si le hablas.' : 'Hace también lo que tengas automatizado con él.'}>
 								{#snippet face()}<Power size={16} strokeWidth={1.75} />{/snippet}
@@ -91,7 +93,7 @@
 						</ul>
 						<div class="reach">
 							<Button icon={Team} label="Hablar con {one.name}" look="bordered" href={at(`/equipo?con=${one.id}`)} />
-							{#if one.here}<Button icon={ExternalLink} label="Verlo en botzcore" onclick={() => given.go('/')} />{/if}
+							{#if one.here}<Button icon={ExternalLink} label="Verlo en botzcore" onclick={() => home()} />{/if}
 						</div>
 					</div>
 				</Tabs.Content>

@@ -41,7 +41,7 @@ class Shell {
 
 	searching = $state(false);
 	/** La configuración: la sección en que está abierta. */
-	settings = $state<'aspecto' | 'datos'>();
+	settings = $state<'cuenta' | 'aspecto' | 'datos'>();
 
 	/** Algo que se dice un momento, sin nada que deshacer: «Copiado». */
 	told = $state('');
@@ -56,7 +56,7 @@ class Shell {
 		this.#telling = setTimeout(() => (this.told = ''), to ? 6000 : 2500);
 	}
 	/** Lo que se está creando desde el botón de crear del teléfono, y cada pieza abre lo suyo. */
-	making = $state<'bot'>();
+	making = $state<'bot' | 'grupo'>();
 	/** Un comentario que se trae de una red. */
 	pasting = $state(false);
 	/** Las cifras que se anotan: de qué pieza. */

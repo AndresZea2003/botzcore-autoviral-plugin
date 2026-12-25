@@ -4,6 +4,7 @@
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Clapperboard from '@lucide/svelte/icons/clapperboard';
 	import Fingerprint from '@lucide/svelte/icons/fingerprint';
+	import CircleUser from '@lucide/svelte/icons/circle-user';
 	import Palette from '@lucide/svelte/icons/palette';
 	import Database from '@lucide/svelte/icons/database';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -69,6 +70,7 @@
 				{@render way('Tu marca', Fingerprint, '/marca')}
 				{@render way('Bots', Bot, '/bots')}
 				{@render way('Automático', Workflow, '/automatizaciones')}
+				{@render way('Cuenta', CircleUser, () => (shell.settings = 'cuenta'))}
 				{@render way('Aspecto', Palette, () => (shell.settings = 'aspecto'))}
 				{@render way('Datos', Database, () => (shell.settings = 'datos'))}
 			</ul>

@@ -15,7 +15,8 @@ const atop: Plugin = {
 	transform: {
 		filter: { id: /[\\/]node_modules[\\/](@ark-ui[\\/]svelte[\\/].*[\\/]portal\.svelte|@botzcore[\\/]ui[\\/].*\.(js|svelte))(\?.*)?$/ },
 		handler(code) {
-			if (/document\??\.body/.test(code)) return code.replace(/globalThis\.document\?\.body|\bdocument\.body/g, '(globalThis.__tarimaAtop ?? document.body)');
+			// Y donde escribe la persona, sobre lo que se posa una foto al verla entera, también está dentro.
+			if (/document\??\.body/.test(code)) return code.replace(/globalThis\.document\?\.body|\bdocument\.body/g, '(globalThis.__tarimaAtop ?? document.body)').replace("document.querySelector('[data-perch]')", "(globalThis.__tarimaAtop?.getRootNode() ?? document).querySelector('[data-perch]')");
 		}
 	}
 };

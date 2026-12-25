@@ -1,17 +1,23 @@
 <script lang="ts">
 	import { Tabs } from '@ark-ui/svelte';
-	import { Button, Segments, SettingsDialog } from '@botzcore/ui';
+	import { AccountView, Button, Segments, SettingsDialog } from '@botzcore/ui';
 	import { theme } from '@botzcore/ui/look';
 	import Check from '@lucide/svelte/icons/check';
 	import Database from '@lucide/svelte/icons/database';
 	import Palette from '@lucide/svelte/icons/palette';
+	import CircleUser from '@lucide/svelte/icons/circle-user';
+	import { mine } from '../desk/account.svelte';
 	import { desk } from '../desk/desk.svelte';
-	import { given } from '../shell/given.svelte';
+	import { given, signIn } from '../shell/given.svelte';
 	import { looks, wearing } from './looks.svelte';
 	import { shell } from './shell.svelte';
 
 	// La configuración, en el mismo diálogo que la de botzcore.
-	const sections = { aspecto: { name: 'Aspecto', icon: Palette }, datos: { name: 'Datos', icon: Database } };
+	const sections = { cuenta: { name: 'Cuenta', icon: CircleUser }, aspecto: { name: 'Aspecto', icon: Palette }, datos: { name: 'Datos', icon: Database } };
+
+	$effect(() => {
+		if (shell.settings) void mine.load();
+	});
 
 	type Mode = 'system' | 'light' | 'dark';
 	let mode = $state<Mode>(theme.chosen() ?? 'system');
@@ -30,8 +36,29 @@
 
 <SettingsDialog open={!!shell.settings} asked={shell.settings} first="aspecto" {sections} onclose={() => (shell.settings = undefined)}>
 	{#snippet title()}Configuración{/snippet}
-	{#snippet list(tab)}{@render tab('aspecto')}{@render tab('datos')}{/snippet}
+	{#snippet list(tab)}{@render tab('cuenta')}{@render tab('aspecto')}{@render tab('datos')}{/snippet}
 	{#snippet panes()}
+		<Tabs.Content value="cuenta" class="settings-pane">
+			{#if mine.email}
+				<AccountView
+					email={mine.email}
+					owner={mine.owner}
+					since={mine.since}
+					stats={[{ label: desk.bots.length === 1 ? 'Bot en tu canal' : 'Bots en tu canal', value: desk.bots.length }, { label: desk.out.length === 1 ? 'Publicación' : 'Publicaciones', value: desk.out.length }]}
+					passkeys={mine.passkeys}
+					sessions={mine.sessions}
+					stale={mine.stale}
+					problem={mine.problem}
+					declined={mine.declined}
+					onaddpasskey={mine.canAdd ? mine.addPasskey : undefined}
+					onremovepasskey={mine.removePasskey}
+					onclose={mine.close}
+					oncloseothers={mine.closeOthers}
+					onagain={async () => signIn()}
+				/>
+				<p class="quiet same">Es tu cuenta de botzcore: lo que cambies aquí cambia allí.</p>
+			{:else}<p class="quiet">Entras con tu cuenta de botzcore, y ahí se cambia.</p>{/if}
+		</Tabs.Content>
 		<Tabs.Content value="aspecto" class="settings-pane">
 			<div class="parts">
 				<fieldset>
@@ -94,6 +121,9 @@
 	.label {
 		font-size: 0.875rem;
 		font-weight: 600;
+	}
+	.same {
+		margin-top: 1.25rem;
 	}
 	.looks {
 		display: grid;
