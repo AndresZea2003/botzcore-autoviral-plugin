@@ -1,0 +1,757 @@
+import { lookOf } from '@botzcore/ui';
+import { heart, type Talk } from '../shell/heart.svelte';
+import { kept } from '../shell/kept.svelte';
+import { merge } from '../shell/merge';
+import { adapt, median } from './craft';
+import { craftOf } from './crafts';
+import { compose, heardFrom, offered, plainly, type Mark } from './pact';
+import { brief, daysTo, due as dueOn, moment, times } from './said';
+import { blank, deedOf, stageName, type About, type Action, type Beat, type Bot, type Comment, type Cover, type Craft, type Data, type Deed, type Doing, type Happening, type Idea, type Line, type Member, type Net, type Owner, type Permit, type Piece, type Post, type Proposal, type Recipe, type Room, type Stage, type Stats, type Task, type Trigger, type Version } from './types';
+
+// Lo que se sabe del canal y lo que se puede hacer con ello. Se guarda en botzcore (shell/kept), y los bots y lo que se habla con ellos son
+// los de botzcore (shell/heart). Nada de lo que hay aquí sale a una red: publicar y contestar lo hace la persona, y aquí lo anota.
+
+const fresh = (): string => crypto.randomUUID();
+/** Agrupa por algo, para no recorrer la lista entera cada vez que se pregunta por uno. */
+function grouped<One>(all: One[], by: (one: One) => string | undefined): Map<string, One[]> {
+	const out = new Map<string, One[]>();
+	for (const one of all) {
+		const key = by(one);
+		if (key === undefined) continue;
+		const had = out.get(key);
+		if (had) had.push(one);
+		else out.set(key, [one]);
+	}
+	return out;
+}
+const none: never[] = [];
+/** Una propuesta que ocupa el sitio de otra: la misma cosa para lo mismo. */
+const instead = (old: Proposal, one: Proposal) =>
+	old.bot === one.bot && old.does === one.does && (one.does === 'plan' || (one.does === 'responder' ? old.does === 'responder' && old.comment === one.comment : ['portada', 'guion', 'textos', 'publicar'].includes(one.does) && 'piece' in old && 'piece' in one && old.piece === one.piece));
+/** Los textos nuevos en el sitio de los viejos, y los de las redes que no se tocan, como estaban. */
+const woven = (had: Version[], next: Version[]): Version[] => [...had.map((one) => next.find((it) => it.net === one.net) ?? one), ...next.filter((one) => !had.some((it) => it.net === one.net))].map((one) => ({ ...one, tags: [...one.tags] }));
+/** Qué parte se ve de media, si de alguna se anotó. */
+const keptOf = (posts: Post[]) => {
+	const all = posts.filter((one) => one.stats?.kept !== undefined);
+	return all.length ? all.reduce((sum, one) => sum + one.stats!.kept!, 0) / all.length : undefined;
+};
+/** Lo que hizo un bot por su cuenta, en una línea. */
+const didOf: Record<Proposal['does'], string> = { publicar: 'programó una pieza', responder: 'preparó una respuesta', guion: 'escribió un guion', textos: 'escribió los textos', portada: 'cambió una portada', plan: 'hizo un plan', idea: 'guardó una idea', mover: 'movió una pieza', tarea: 'te dejó una tarea', marca: 'añadió una regla a tu marca' };
+const linesOf = (rules: string) => rules.split('\n').map((one) => one.trim()).filter(Boolean);
+
+/** Lo que un bot ofrece en el Estudio para una pieza: se usa, o se deja. */
+export type Hint = { bot: string; asked: string; words: string } & ({ kind: 'ganchos'; hooks: string[] } | { kind: 'guion'; script: Beat[]; hook?: string } | { kind: 'textos'; versions: Version[] } | { kind: 'portadas'; covers: Cover[] } | { kind: 'dicho' });
+/** Cómo le fue a una pieza, sumando sus redes; `times` es cuántas veces lo normal del canal. */
+export type Outcome = { piece: Piece; posts: Post[]; views: number; saves: number; follows: number; kept?: number; at: number; times: number };
+
+const draftKey = 'tarima:pendiente';
+/** Hasta dónde se ha leído y atendido a un bot. */
+const heardIn = (one?: Member) => (one ? { session: one.session, heard: one.heard, seen: one.seen } : {});
+
+class Desk {
+	data = $state<Data>(blank());
+	/** Por dónde va traer lo guardado: aún no se sabe, la máquina que lo tiene no contesta, está dañado, o listo. */
+	phase = $state<'wait' | 'away' | 'broken' | 'ready'>('wait');
+	/** Por qué lo último no está guardado, si no lo está. */
+	unsaved = $state<'away' | 'full'>();
+	/** La hora, para lo que depende de ella: se pone al día cada poco. */
+	now = $state(Date.now());
+	/** Lo último que se hizo y cómo estaba todo antes, para poder deshacerlo. */
+	last = $state.raw<{ said: string; before: Data }>();
+
+	// Guardar.
+	#saved = '';
+	#stamp?: string;
+	#timer?: ReturnType<typeof setTimeout>;
+	#busy?: Promise<void>;
+	#loading?: Promise<void>;
+	/** Trae lo guardado. Se puede volver a pedir mientras no se haya podido. */
+	load(): Promise<void> {
+		return (this.#loading ??= this.#load().catch(() => void (this.phase = 'away')).finally(() => (this.#loading = undefined)));
+	}
+	async #load() {
+		const got = await kept.read();
+		if (got.state === 'away' || got.state === 'broken') return void (this.phase = got.state);
+		if (got.state === 'none') this.#take(blank());
+		else {
+			const there = { ...blank(), ...(JSON.parse(got.text) as Data) };
+			this.#take(there, got.stamp);
+			this.#resume(there);
+		}
+		this.phase = 'ready';
+	}
+	#take(data: Data, stamp?: string) {
+		this.last = undefined;
+		this.data = data;
+		this.#saved = JSON.stringify(data);
+		this.#stamp = stamp;
+	}
+	/** Lo que quedó sin guardar al cerrar la página, si era de este mismo canal. */
+	#resume(there: Data) {
+		try {
+			const left = JSON.parse(localStorage.getItem(draftKey) ?? 'null') as { base: string; ours: string } | null;
+			localStorage.removeItem(draftKey);
+			if (!left) return;
+			const ours = JSON.parse(left.ours) as Data;
+			if (ours.id === there.id) this.data = merge(JSON.parse(left.base) as Data, ours, there);
+		} catch {
+			// No se entiende: vale lo guardado.
+		}
+	}
+	/** Empieza de cero, cuando lo guardado no se puede leer. */
+	renew() {
+		this.#take(blank());
+		this.phase = 'ready';
+	}
+	/** Guarda en cuanto haya un respiro. */
+	save() {
+		const text = JSON.stringify(this.data);
+		if (this.phase !== 'ready' || text === this.#saved) return;
+		clearTimeout(this.#timer);
+		this.#timer = setTimeout(() => void this.flush(), 1200);
+	}
+	/** Guarda ya lo que esté pendiente. */
+	flush(): Promise<void> {
+		clearTimeout(this.#timer);
+		return (this.#busy ??= this.#flush().catch(() => this.#later('away')).finally(() => (this.#busy = undefined)));
+	}
+	#later(why: 'away' | 'full') {
+		this.unsaved = why;
+		clearTimeout(this.#timer);
+		this.#timer = setTimeout(() => void this.flush(), 8000);
+	}
+	async #flush() {
+		if (this.phase !== 'ready') return;
+		if (JSON.stringify(this.data) === this.#saved) return void (this.unsaved = undefined);
+		if (!kept.near) return this.#later('away');
+		if (!(await this.sync())) return this.#later('away');
+		const text = JSON.stringify(this.data);
+		const did = await kept.write(text);
+		if ('refused' in did) return this.#later(did.refused);
+		this.#saved = text;
+		this.#stamp = did.stamp;
+		this.unsaved = undefined;
+		this.save();
+	}
+	/** Si se guardó algo desde otro sitio, lo junta con lo de aquí. Si se puede seguir guardando. */
+	async sync(): Promise<boolean> {
+		if (this.phase !== 'ready' || !kept.near) return false;
+		const stamp = await kept.stamp();
+		if (stamp === this.#stamp) return true;
+		const got = await kept.read();
+		// Había algo y ya no: o no contesta bien, o es otro entorno. Nunca se escribe encima sin saberlo.
+		if (got.state !== 'read') return false;
+		const there = { ...blank(), ...(JSON.parse(got.text) as Data) };
+		if (there.id === this.data.id) {
+			this.data = merge(JSON.parse(this.#saved) as Data, $state.snapshot(this.data) as Data, there);
+			this.last = undefined;
+			this.#saved = got.text;
+			this.#stamp = got.stamp;
+		} else this.#take(there, got.stamp);
+		return true;
+	}
+	/** Al irse de la página: lo que falte por guardar se deja a mano para la próxima vez. */
+	leaving = () => {
+		const ours = JSON.stringify(this.data);
+		if (this.phase !== 'ready' || ours === this.#saved) return;
+		try {
+			localStorage.setItem(draftKey, JSON.stringify({ base: this.#saved, ours }));
+		} catch {
+			// Sin sitio: queda lo que ya estuviera guardado.
+		}
+		void this.flush().then(() => JSON.stringify(this.data) === this.#saved && localStorage.removeItem(draftKey));
+	};
+
+	/** Hace algo que se puede deshacer, y dice qué fue. */
+	#act(said: string, change: () => void) {
+		const before = $state.snapshot(this.data) as Data;
+		change();
+		this.last = { said, before };
+	}
+	undo() {
+		// Lo que se ha hablado mientras tanto con los bots no se deshace.
+		if (this.last) this.data = { ...this.last.before, team: this.last.before.team.map((one) => ({ ...one, ...heardIn(this.member(one.id)) })) };
+		this.last = undefined;
+	}
+	#log(by: Owner, text: string, piece?: string) {
+		this.data.events.push({ id: fresh(), at: Date.now(), by, text, ...(piece && { piece }) });
+		if (this.data.events.length > 80) this.data.events.splice(0, 20);
+	}
+
+	// El equipo: bots de botzcore, con lo que cada uno lleva en este canal.
+	readonly bots = $derived(this.data.team.map((one): Bot => {
+		const core = heart.bot(one.id);
+		const { session: _, heard: __, seen: ___, ...rest } = one;
+		return { ...rest, name: core?.name ?? one.name, look: lookOf({ id: one.id, look: core?.look ?? null }), rules: linesOf(core?.rules ?? ''), here: heart.link !== 'open' || !!core };
+	}));
+	member = (id: string): Member | undefined => this.data.team.find((one) => one.id === id);
+	/** Un bot, aunque ya no esté en el equipo: lo que hizo sigue siendo suyo. */
+	bot = (id: string): Bot | undefined => {
+		const one = this.bots.find((it) => it.id === id);
+		if (one) return one;
+		const gone = this.data.past.find((it) => it.id === id);
+		return gone && { ...gone, does: '', look: lookOf({ id, look: heart.bot(id)?.look ?? null }), rules: [], here: false };
+	};
+	nameOf = (owner: Owner) => (owner === 'yo' ? 'Tú' : (this.bot(owner)?.name ?? 'Un bot'));
+	lately = (many: number): Happening[] => [...this.data.events].sort((a, b) => b.at - a.at).slice(0, many);
+	/** Los bots de la persona en botzcore que aún no están en el equipo. */
+	readonly others = $derived(heart.bots.filter((one) => !this.data.team.some((it) => it.id === one.id)));
+	/** Crea un bot en botzcore y lo mete en el equipo. Su id; falla, dicho para la persona, si botzcore no lo hace. */
+	async hire(what: Pick<Bot, 'name' | 'does' | 'look' | 'area' | 'craft'>): Promise<string> {
+		const trade = craftOf(what);
+		const id = await heart.create(what.name, JSON.stringify(what.look), (trade?.rules ?? []).join('\n'));
+		this.join(id, what);
+		return id;
+	}
+	/** Mete en el equipo un bot que ya existe. Sus reglas y su cara no se tocan. */
+	join(id: string, what: Pick<Bot, 'name' | 'does' | 'area' | 'craft'>) {
+		if (this.member(id)) return;
+		const trade = craftOf(what);
+		this.data.team.push({ id, name: what.name, does: what.does, area: what.area, ...(what.craft && { craft: what.craft }), alone: [...(trade?.alone ?? [])], never: [...(trade?.never ?? [])] });
+		this.data.past = this.data.past.filter((one) => one.id !== id);
+	}
+	/** Lo saca del equipo: en botzcore sigue igual. Sus piezas pasan a la persona, y lo que proponía se retira. */
+	fire(id: string) {
+		const bot = this.bot(id);
+		if (!bot) return;
+		this.#act(`${bot.name} salió del equipo`, () => {
+			this.data.past = [...this.data.past.filter((one) => one.id !== id), { id, name: bot.name }];
+			this.data.team = this.data.team.filter((one) => one.id !== id);
+			for (const one of this.data.pieces) if (one.owner === id) one.owner = 'yo';
+			this.data.proposals = this.data.proposals.filter((one) => one.bot !== id);
+			this.data.recipes = this.data.recipes.filter((one) => one.bot !== id);
+		});
+	}
+	/** Si unos bots ya siguen una regla. */
+	knows = (bots: string[], rule: string) => bots.every((id) => this.bot(id)?.rules.includes(rule));
+	/** Le da una regla a un bot, en botzcore. */
+	async teach(id: string, rule: string) {
+		const core = heart.bot(id);
+		if (core && !linesOf(core.rules).includes(rule)) await heart.rule(id, [core.rules.trimEnd(), rule.replace(/\s*\n\s*/g, ' ')].filter(Boolean).join('\n'));
+	}
+
+	// Las piezas.
+	readonly #pieces = $derived(new Map(this.data.pieces.map((one) => [one.id, one])));
+	piece = (id?: string | null) => (id ? this.#pieces.get(id) : undefined);
+	/** Las que se están haciendo: lo que se ve en el tablero. */
+	readonly making = $derived(this.data.pieces.filter((one) => !one.out));
+	readonly #postsBy = $derived(grouped([...this.data.posts].sort((a, b) => a.at - b.at), (one) => one.piece));
+	postsOf = (piece: string): Post[] => this.#postsBy.get(piece) ?? none;
+	/** Lo que falta por salir de una pieza. */
+	comingOf = (piece: string) => this.postsOf(piece).filter((one) => !one.done);
+	/** Las listas que aún no tienen fecha en ninguna red. */
+	readonly idle = $derived(this.making.filter((one) => one.stage === 'lista' && !this.postsOf(one.id).length));
+	readonly #tasksBy = $derived(grouped(this.data.tasks, (one) => one.piece));
+	tasksOf = (piece: string): Task[] => this.#tasksBy.get(piece) ?? none;
+
+	/** Empieza una pieza. Su id. */
+	start(what: Pick<Piece, 'title'> & Partial<Piece>): string {
+		const id = fresh();
+		const inks = ['maiz', 'tomate', 'cielo', 'mata', 'rosa', 'noche', 'papel'] as const;
+		const motifs = ['bandas', 'sol', 'puntos'] as const;
+		const nth = this.data.pieces.length;
+		const words = what.title.split(/\s+/).slice(0, 5);
+		const half = Math.ceil(words.length / 2);
+		this.data.pieces.unshift({
+			stage: 'idea', owner: 'yo', hook: '', hooks: [], script: [], versions: [], since: Date.now(),
+			cover: { words: [words.slice(0, half).join(' '), words.slice(half).join(' ')].filter(Boolean).join('\n'), ink: inks[nth % inks.length], motif: motifs[nth % motifs.length] },
+			...what, id
+		});
+		this.#log('yo', `Empezó «${what.title}».`, id);
+		return id;
+	}
+	move(id: string, stage: Stage) {
+		const one = this.piece(id);
+		if (!one || one.stage === stage) return;
+		this.#act(`«${one.title}» pasó a ${stageName(stage)}`, () => this.#put(one, stage, 'yo'));
+		if (stage === 'lista' || stage === 'edicion') this.#fire(stage, { piece: one });
+	}
+	#put(one: Piece, stage: Stage, by: Owner) {
+		one.stage = stage;
+		this.#log(by, stage === 'lista' ? `Dejó lista «${one.title}».` : `Pasó «${one.title}» a ${stageName(stage)}.`, one.id);
+	}
+	hand(id: string, owner: Owner) {
+		const one = this.piece(id);
+		if (one) one.owner = owner;
+	}
+	remove(id: string) {
+		const one = this.piece(id);
+		if (!one) return;
+		this.#act(`Se eliminó «${one.title}»`, () => {
+			this.data.pieces = this.data.pieces.filter((other) => other.id !== id);
+			this.data.posts = this.data.posts.filter((other) => other.piece !== id);
+			this.data.tasks = this.data.tasks.filter((other) => other.piece !== id);
+			this.data.proposals = this.data.proposals.filter((other) => !('piece' in other && other.piece === id));
+		});
+	}
+	/** Una pieza nueva a partir de otra que ya salió. */
+	repeat(id: string): string | undefined {
+		const one = this.piece(id);
+		if (one) return this.start({ title: `${one.title}: segunda parte`, series: one.series, cover: { ...$state.snapshot(one.cover), words: `${one.cover.words}\notra vez` }, versions: one.versions.map((it) => ({ net: it.net, text: '', tags: [...it.tags] })), note: `Viene de «${one.title}».` });
+	}
+	/** Pone o quita una red de una pieza. Al ponerla, su texto sale del que ya haya. */
+	outlet(id: string, net: Net, on: boolean) {
+		const one = this.piece(id);
+		if (!one || one.versions.some((it) => it.net === net) === on) return;
+		if (!on) one.versions = one.versions.filter((it) => it.net !== net);
+		else one.versions = [...one.versions, adapt(one.versions.find((it) => it.text) ?? { text: '', tags: this.data.kit.tags[0]?.tags ?? [] }, net, one)];
+	}
+
+	// Lo que sale y cuándo.
+	readonly coming = $derived(this.data.posts.filter((one) => !one.done).sort((a, b) => a.at - b.at));
+	post = (id?: string | null) => (id ? this.data.posts.find((one) => one.id === id) : undefined);
+	/** Programa una pieza en unas redes: lo que ya tenía sin salir se cambia por esto. */
+	schedule(id: string, when: { net: Net; at: number }[], by: Owner = 'yo') {
+		const one = this.piece(id);
+		if (!one) return;
+		this.#act(when.length ? `«${one.title}» quedó programada` : `«${one.title}» ya no está programada`, () => this.#plan(one, when, by));
+	}
+	#plan(one: Piece, when: { net: Net; at: number }[], by: Owner) {
+		this.data.posts = [...this.data.posts.filter((it) => it.piece !== one.id || it.done), ...when.map((it) => ({ ...it, id: fresh(), piece: one.id, by }))];
+		for (const { net } of when) this.outlet(one.id, net, true);
+		if (when.length) {
+			one.stage = 'lista';
+			this.#log(by, `Programó «${one.title}» en ${new Intl.ListFormat('es').format(when.map((it) => it.net))}.`, one.id);
+			// Ya está decidido: lo que un bot proponía sobre cuándo sale, sobra.
+			this.data.proposals = this.data.proposals.filter((it) => !(it.does === 'publicar' && it.piece === one.id));
+		}
+	}
+	shift(id: string, at: number) {
+		const one = this.post(id);
+		if (one && !one.done && one.at !== at) this.#act(`${one.net}: ${moment(at)}`, () => (one.at = at));
+	}
+	/** Varias a la vez, a otro día, cada una a la hora que tenía. */
+	shiftAll(ids: string[], day: number) {
+		const all = ids.map(this.post).filter((one): one is Post => !!one && !one.done);
+		const at = (one: Post) => Math.max(Date.now() + 300_000, new Date(day).setHours(new Date(one.at).getHours(), new Date(one.at).getMinutes(), 0, 0));
+		if (all.length && all.some((one) => at(one) !== one.at)) this.#act(`«${this.piece(all[0].piece)?.title}» pasa al ${moment(at(all[0])).split(',')[0].toLowerCase()}`.replace('al hoy', 'a hoy').replace('al mañana', 'a mañana'), () => all.forEach((one) => (one.at = at(one))));
+	}
+	unplan(id: string) {
+		const one = this.post(id);
+		if (one) this.#act(`Se quitó de ${one.net}`, () => (this.data.posts = this.data.posts.filter((it) => it.id !== id)));
+	}
+	/** Lo que ya tenía que haber salido: publicarlo es de la persona, que dice cuándo lo hizo. */
+	readonly overdue = $derived(this.coming.filter((one) => one.at <= this.now));
+	published(id: string) {
+		const one = this.post(id);
+		if (!one || one.done) return;
+		const piece = this.piece(one.piece);
+		this.#act(`«${piece?.title ?? 'La pieza'}» ya salió en ${one.net}`, () => {
+			one.done = true;
+			if (one.at > Date.now()) one.at = Date.now();
+			if (piece && !this.data.posts.some((it) => it.piece === piece.id && !it.done)) piece.out = true;
+			this.#log('yo', `Publicó «${piece?.title ?? 'una pieza'}» en ${one.net}.`, one.piece);
+		});
+	}
+	/** Las cifras de una publicación, como las lee la persona en su red. Ninguna, y se quitan. */
+	note(id: string, stats?: Stats) {
+		const one = this.post(id);
+		if (one) this.#act(stats ? `Cifras de ${one.net} anotadas` : `Se quitaron las cifras de ${one.net}`, () => (one.stats = stats));
+	}
+	/** Lo que ya salió, lo último primero. */
+	readonly out = $derived(this.data.pieces.filter((one) => one.out).map((piece) => ({ piece, at: Math.max(...this.postsOf(piece.id).map((one) => one.at), piece.since) })).sort((a, b) => b.at - a.at));
+
+	// Cómo fue.
+	readonly #seen = $derived(this.data.posts.filter((one) => one.stats));
+	readonly outcomes = $derived.by((): Outcome[] => {
+		const all = [...grouped(this.#seen, (one) => one.piece)].flatMap(([id, posts]) => {
+			const piece = this.piece(id);
+			if (!piece) return [];
+			const sum = (key: 'views' | 'saves' | 'follows') => posts.reduce((all, one) => all + one.stats![key], 0);
+			const views = sum('views');
+			return [{ piece, posts, views, saves: sum('saves'), follows: sum('follows'), kept: keptOf(posts), at: Math.max(...posts.map((one) => one.at)), times: 1 }];
+		});
+		const normal = median(all.map((one) => one.views)) || 1;
+		return all.map((one) => ({ ...one, times: one.views / normal })).sort((a, b) => b.at - a.at);
+	});
+	outcomeOf = (piece: string) => this.outcomes.find((one) => one.piece.id === piece);
+	/** Lo que se ve de normal una pieza de este canal: la del medio, para que una que despegó no engañe. */
+	readonly normal = $derived(median(this.outcomes.map((one) => one.views)));
+
+	// Las ideas.
+	readonly ideas = $derived([...this.data.ideas].sort((a, b) => b.at - a.at));
+	idea = (id?: string) => this.data.ideas.find((one) => one.id === id);
+	jot(what: Pick<Idea, 'title' | 'why'> & Partial<Idea>, id?: string): string {
+		const had = this.idea(id);
+		if (had) return Object.assign(had, what).id;
+		const made: Idea = { by: 'yo', ...what, at: Date.now(), id: what.id ?? fresh() };
+		this.data.ideas.push(made);
+		return made.id;
+	}
+	forget(id: string) {
+		const one = this.idea(id);
+		if (one) this.#act(`Se quitó «${one.title}»`, () => (this.data.ideas = this.data.ideas.filter((other) => other.id !== id)));
+	}
+	/** Una idea pasa a ser una pieza del tablero, y deja la lista. Su id. */
+	grow(id: string): string | undefined {
+		const one = this.idea(id);
+		if (!one) return;
+		const nets: Net[] = one.net ? [one.net] : ['TikTok', 'Instagram'];
+		const piece = this.start({ title: one.title, hook: one.hook ?? '', note: one.why, versions: nets.map((net) => ({ net, text: '', tags: this.data.kit.tags[0]?.tags.slice() ?? [] })) });
+		this.data.ideas = this.data.ideas.filter((other) => other.id !== id);
+		return piece;
+	}
+
+	// Lo que escribe la gente: la persona lo pega aquí para contestarlo con ayuda.
+	readonly comments = $derived([...this.data.comments].sort((a, b) => b.at - a.at));
+	comment = (id?: string | null) => (id ? this.data.comments.find((one) => one.id === id) : undefined);
+	/** Los que esperan algo de la persona. */
+	readonly waiting = $derived(this.comments.filter((one) => !one.done));
+	readonly #drafts = $derived(new Map(this.data.proposals.flatMap((one) => (one.does === 'responder' ? [[one.comment, one] as const] : []))));
+	draftFor = (comment: string) => this.#drafts.get(comment);
+	#answerTo(one: Comment, by: Owner, text: string) {
+		one.answers.push({ id: fresh(), by, at: Date.now(), text });
+		one.done = true;
+		this.data.proposals = this.data.proposals.filter((it) => !(it.does === 'responder' && it.comment === one.id));
+		if (by !== 'yo') this.#log(by, `Escribió la respuesta para ${one.who}.`, one.piece);
+	}
+	reply(id: string, text: string) {
+		const one = this.comment(id);
+		if (one) this.#act('Respuesta copiada: pégala en la red', () => this.#answerTo(one, 'yo', text));
+	}
+	settle(id: string, done: boolean) {
+		const one = this.comment(id);
+		if (one) this.#act(done ? 'Comentario atendido' : 'Vuelve a los pendientes', () => (one.done = done));
+	}
+	hide(id: string) {
+		const one = this.comment(id);
+		if (!one) return;
+		this.#act(`Se quitó lo de ${one.who}`, () => {
+			this.data.comments = this.data.comments.filter((it) => it.id !== id);
+			this.data.proposals = this.data.proposals.filter((it) => !(it.does === 'responder' && it.comment === id));
+		});
+	}
+	/** Lo que alguien pide se guarda como idea. */
+	borrow(id: string) {
+		const one = this.comment(id);
+		if (one) this.#act('Guardada en Ideas', () => void this.jot({ title: one.text.length > 80 ? `${one.text.slice(0, 77)}…` : one.text, why: `Lo escribió ${one.who} en ${one.net}.`, net: one.net }));
+	}
+	/** Un comentario que la persona trae de una red. Su id. */
+	receive(what: Pick<Comment, 'net' | 'who' | 'text' | 'kind'> & Partial<Comment>): string {
+		const one: Comment = { answers: [], ...what, id: fresh(), at: Date.now() };
+		this.data.comments.push(one);
+		if (one.kind === 'pregunta' || one.kind === 'colaboracion') this.#fire(one.kind, { comment: this.comment(one.id) });
+		return one.id;
+	}
+
+	// Las tareas de la persona.
+	readonly pending = $derived(this.data.tasks.filter((one) => !one.done).sort((a, b) => a.due - b.due));
+	/** Las que tocan ya: las de hoy y las atrasadas. */
+	readonly soon = $derived(this.pending.filter((one) => daysTo(one.due) <= 0));
+	/** La da por hecha, o deja de darla. No hace falta deshacerlo aparte: se vuelve a tocar su casilla. */
+	finish(id: string, done: boolean) {
+		const task = this.data.tasks.find((one) => one.id === id);
+		if (!task || task.done === done) return;
+		this.last = undefined;
+		task.done = done;
+		task.doneAt = done ? Date.now() : undefined;
+	}
+	delay(id: string, to: number) {
+		const task = this.data.tasks.find((one) => one.id === id);
+		if (task) this.#act(`Tarea para ${daysTo(to) > 1 ? `el ${dueOn(to)}` : dueOn(to).toLowerCase()}`, () => (task.due = to));
+	}
+	dropTask(id: string) {
+		this.#act('Se eliminó la tarea', () => (this.data.tasks = this.data.tasks.filter((one) => one.id !== id)));
+	}
+	addTask(text: string, due: number, piece?: string, id = fresh()) {
+		this.data.tasks.push({ id, text, due, done: false, ...(piece && { piece }) });
+	}
+
+	/** Con qué nombre se está en una red. */
+	accountOf = (net: Net) => this.data.accounts.find((one) => one.net === net)?.account;
+	setAccount(net: Net, account: string) {
+		const name = account.trim();
+		this.data.accounts = [...this.data.accounts.filter((one) => one.net !== net), ...(name ? [{ net, account: name }] : [])];
+	}
+	/** Cómo se llama el canal, o cómo decirle mientras no tenga nombre. */
+	readonly name = $derived(this.data.name.trim() || 'Tu canal');
+
+	// Lo que los bots proponen.
+	approve(id: string) {
+		const one = this.data.proposals.find((one) => one.id === id);
+		if (!one) return;
+		this.#act(`Aprobaste lo de ${this.nameOf(one.bot)}`, () => {
+			this.#carry(one);
+			this.data.proposals = this.data.proposals.filter((other) => other.id !== id);
+		});
+	}
+	dismiss(id: string) {
+		const one = this.data.proposals.find((one) => one.id === id);
+		if (one) this.#act(`Descartaste lo de ${this.nameOf(one.bot)}`, () => (this.data.proposals = this.data.proposals.filter((other) => other.id !== id)));
+	}
+	/** Hace lo que un bot propuso, o lo que puede hacer sin proponerlo. */
+	#carry(one: Proposal) {
+		const piece = 'piece' in one ? this.piece(one.piece) : undefined;
+		if (one.does === 'publicar' && piece) this.#plan(piece, one.posts.map(({ net, at }) => ({ net, at: Math.max(at, Date.now() + 60_000) })), one.bot);
+		if (one.does === 'responder') {
+			const to = this.comment(one.comment);
+			if (to) this.#answerTo(to, one.bot, one.draft.trim());
+		}
+		if (one.does === 'guion' && piece) {
+			piece.hook = one.hook;
+			piece.script = one.script.map((beat) => ({ ...beat, id: fresh() }));
+			if (piece.stage === 'idea') this.#put(piece, 'guion', one.bot);
+			else this.#log(one.bot, `Escribió el guion de «${piece.title}».`, piece.id);
+		}
+		if (one.does === 'textos' && piece) {
+			piece.versions = woven(piece.versions, one.versions);
+			this.#log(one.bot, `Escribió los textos de «${piece.title}».`, piece.id);
+		}
+		if (one.does === 'portada' && piece) {
+			piece.cover = { ...(one.covers[one.pick] ?? one.covers[0]) };
+			this.#log(one.bot, `Hizo la miniatura de «${piece.title}».`, piece.id);
+		}
+		if (one.does === 'plan') {
+			const id = one.id;
+			// Un plan sustituye al anterior: de sus pasos se quedan los que ya se hicieron.
+			this.data.tasks = this.data.tasks.filter((task) => !task.goal || task.done);
+			for (const task of this.data.tasks) delete task.goal;
+			this.data.goal = { id, bot: one.bot, follows: one.follows, since: Date.now(), until: one.until };
+			for (const step of one.steps) this.data.tasks.push({ id: fresh(), done: false, goal: id, ...step });
+		}
+		if (one.does === 'idea') {
+			this.jot({ ...one.idea, by: one.bot, id: one.id });
+			this.#log(one.bot, `Guardó una idea: «${one.idea.title}».`);
+		}
+		if (one.does === 'mover' && piece) this.#put(piece, one.to, one.bot);
+		if (one.does === 'tarea') this.addTask(one.task, one.due, one.piece, one.id);
+		if (one.does === 'marca' && !this.data.kit.voice.includes(one.rule)) this.data.kit.voice.push(one.rule);
+	}
+	/** Quien tiene un oficio y está trabajando. */
+	who = (craft: Craft) => this.bots.find((one) => one.craft === craft && !one.paused);
+	/** Cómo va la meta: lo ganado con lo publicado desde que empezó, y sus pasos. */
+	readonly growth = $derived.by(() => {
+		const goal = this.data.goal;
+		if (!goal) return;
+		const won = this.data.posts.filter((one) => one.stats && one.at >= goal.since).reduce((sum, one) => sum + one.stats!.follows, 0);
+		return { ...goal, won, left: Math.max(0, daysTo(goal.until)), steps: this.data.tasks.filter((one) => one.goal === goal.id).sort((a, b) => a.due - b.due) };
+	});
+	dropGoal() {
+		this.#act('Se quitó el plan', () => {
+			for (const one of this.data.tasks) delete one.goal;
+			this.data.goal = undefined;
+		});
+	}
+	/** Hasta dónde llega un bot con algo. Contestar en una red solo puede hacerlo la persona: eso siempre pasa por ella. */
+	can = (id: string, deed: Deed): Permit => {
+		const one = this.member(id);
+		return one?.never?.includes(deed) ? 'no' : one?.alone?.includes(deed) && deed !== 'responder' ? 'solo' : 'pide';
+	};
+	permit(id: string, deed: Deed, to: Permit) {
+		const one = this.member(id);
+		if (!one) return;
+		one.alone = [...(one.alone ?? []).filter((it) => it !== deed), ...(to === 'solo' ? [deed] : [])];
+		one.never = [...(one.never ?? []).filter((it) => it !== deed), ...(to === 'no' ? [deed] : [])];
+	}
+	/** Lo que un bot quiere hacer, según lo que se le deje: lo hace, lo propone, o nada. */
+	offer(one: Proposal): Permit {
+		const may = this.can(one.bot, deedOf(one));
+		if (may === 'solo') this.#act(`${this.nameOf(one.bot)} ${didOf[one.does]}`, () => this.#carry(one));
+		if (may === 'pide' && !this.data.proposals.some((it) => it.id === one.id)) {
+			// Lo mismo, dicho otra vez, ocupa el sitio de lo que aún no se había decidido.
+			this.data.proposals = [...this.data.proposals.filter((it) => !instead(it, one)), one];
+		}
+		return may;
+	}
+
+	// Las automatizaciones: cuando pasa algo, un bot hace lo suyo, siempre con el permiso que tenga.
+	recipe = (id?: string) => this.data.recipes.find((one) => one.id === id);
+	automate(what: Pick<Recipe, 'bot' | 'when' | 'does'>, id?: string) {
+		const had = this.recipe(id);
+		if (had) Object.assign(had, what);
+		else this.data.recipes.unshift({ ...what, id: fresh(), on: true, runs: [] });
+	}
+	unautomate(id: string) {
+		this.#act('Se eliminó la automatización', () => (this.data.recipes = this.data.recipes.filter((one) => one.id !== id)));
+	}
+	#fire(when: Trigger, what: { piece?: Piece; comment?: Comment }) {
+		for (const one of this.data.recipes) if (one.on && one.when === when && !this.bot(one.bot)?.paused) this.#perform(one, what);
+	}
+	/** La hace una vez, con algo que haya en el canal. Qué pasó. */
+	tryOut(id: string): string {
+		const one = this.recipe(id);
+		if (!one) return '';
+		const comment = this.waiting.find((it) => it.kind === one.when);
+		return this.#perform(one, { piece: one.when === 'edicion' ? this.making.find((it) => it.stage === 'edicion') : (this.idle[0] ?? this.making.find((it) => it.stage === 'lista')), comment }) || 'Ahora mismo no hay nada con qué probarla';
+	}
+	/** Se lo pide al bot, en su conversación. Lo que él deje sigue sus permisos. */
+	#perform(recipe: Recipe, { piece, comment }: { piece?: Piece; comment?: Comment }): string {
+		const { bot, does } = recipe;
+		const about = comment ? this.aboutOf('comentario', comment.id) : piece && this.aboutOf('pieza', piece.id);
+		const what: Record<Action, string | undefined> = {
+			programar: piece && `Busca cuándo sacar «${piece.title}» en sus redes.`,
+			llenar: piece && `Mañana no sale nada. Busca a qué hora sacar «${piece.title}».`,
+			adaptar: piece && `Escribe el texto de «${piece.title}» para cada una de sus redes.`,
+			miniatura: piece && `Haz tres portadas distintas para «${piece.title}».`,
+			responder: comment && `Prepara la respuesta para ${comment.who}.`,
+			guardar: comment && `Saca una idea de video de lo que preguntó ${comment.who}.`,
+			tarea: comment ? `Déjame una tarea por lo que escribió ${comment.who}.` : piece ? `Déjame la tarea que toca ahora con «${piece.title}».` : 'Mañana no sale nada. Déjame una tarea para arreglarlo.'
+		};
+		const text = what[does];
+		if (!text || !this.member(bot)) return '';
+		void this.ask(bot, text, about, { auto: true });
+		recipe.runs = [...recipe.runs.slice(-9), { at: Date.now(), text }];
+		return `Se lo pediste a ${this.nameOf(bot)}`;
+	}
+	/** Lo que hay que mirar cada poco: qué hora es, y si mañana no sale nada, una vez al día. */
+	tick() {
+		this.now = Date.now();
+		const gap = this.data.recipes.find((one) => one.on && one.when === 'hueco');
+		if (gap && heart.link === 'open' && this.making.length && !this.coming.some((one) => daysTo(one.at) === 1) && !gap.runs.some((one) => daysTo(one.at) === 0)) this.#fire('hueco', { piece: this.idle[0] });
+	}
+
+	// Lo que se habla con los bots: una conversación con cada uno, que es una sesión suya en botzcore.
+	/** A quién se le acaba de decir algo, y cuántas veces había acabado de contestar entonces. */
+	#sent = $state<Record<string, number>>({});
+	/** Por qué no se le pudo decir algo a un bot. */
+	troubles = $state<Record<string, string | undefined>>({});
+	talkOf = (id: string): Talk | undefined => heart.talk(id, this.member(id)?.session);
+	#waits(id: string, talk = this.talkOf(id)) {
+		return talk?.replying !== undefined || (this.#sent[id] !== undefined && (talk?.ended ?? 0) === this.#sent[id]);
+	}
+	/** Lo que hace ahora un bot. */
+	doingOf = (id: string): Doing | undefined => {
+		const talk = this.talkOf(id);
+		if (!this.#waits(id, talk)) return;
+		return talk?.replying ? { mood: 'talking', words: 'Escribiendo' } : talk?.spoken.at(-1)?.by === 'person' && talk.replying !== undefined ? { mood: 'thinking', words: 'Pensando' } : { mood: 'searching', words: 'Leyendo tu mensaje' };
+	};
+	troubleOf = (id: string) => this.troubles[id] ?? this.talkOf(id)?.why;
+	readonly rooms = $derived.by((): Room[] => {
+		const all = this.data.team.map((one): Room => {
+			const talk = this.talkOf(one.id);
+			const said = (talk?.spoken ?? []).flatMap((it): Line[] => {
+				if (it.by === 'person') {
+					const { text, mark } = heardFrom(it.text);
+					return [{ id: it.id, at: it.at, by: 'yo', text, ...(mark.about && { about: mark.about }), ...(mark.auto && { auto: true }) }];
+				}
+				const offers = this.data.proposals.filter((two) => two.id.startsWith(`${it.id}-`)).map((two) => two.id);
+				const text = plainly(it.text);
+				return text || offers.length || it.pointed ? [{ id: it.id, at: it.at, by: one.id, text: text || 'Te dejé esto.', ...(offers.length && { offers }), ...(it.pointed && { pointed: it.pointed }) }] : [];
+			});
+			return { id: one.id, bots: [one.id], said, unread: said.filter((it) => it.by !== 'yo' && it.at > (one.seen ?? 0)).length };
+		});
+		return all.sort((a, b) => (b.said.at(-1)?.at ?? 0) - (a.said.at(-1)?.at ?? 0));
+	});
+	/** Lo que un bot lleva escrito de lo que está contestando. */
+	writingOf = (id: string) => plainly(this.talkOf(id)?.replying ?? '', true);
+	looked(id: string) {
+		const [one, last] = [this.member(id), this.talkOf(id)?.spoken.at(-1)?.at];
+		if (one && last && (one.seen ?? 0) < last) one.seen = last;
+	}
+	/** Le dice algo a un bot, con lo que necesita saber del canal. Si se le pudo decir. */
+	async ask(id: string, text: string, about?: About, more: Mark = {}): Promise<boolean> {
+		const bot = this.bot(id);
+		if (!this.member(id) || !bot) return false;
+		this.troubles[id] = undefined;
+		this.#sent[id] = this.talkOf(id)?.ended ?? 0;
+		try {
+			const session = await heart.converse(id);
+			const one = this.member(id);
+			if (one && one.session !== session) one.session = session;
+			this.#sent[id] = this.talkOf(id)?.ended ?? 0;
+			await heart.say(id, session, compose(text.trim() || (about ? `Mira esto: «${about.title}». ¿Cómo lo ves?` : ''), $state.snapshot(this.data) as Data, bot, (deed) => this.can(id, deed), { ...(about && { about }), ...more }));
+			return true;
+		} catch (error) {
+			delete this.#sent[id];
+			this.troubles[id] = error instanceof Error ? error.message : String(error);
+			return false;
+		}
+	}
+	async hush(id: string) {
+		const session = this.talkOf(id)?.session;
+		if (session) await heart.stop(id, session).catch((error: Error) => (this.troubles[id] = error.message));
+	}
+	/** Vacía la conversación con un bot: la siguiente empieza de nuevo, y botzcore guarda esta en su papelera. */
+	async leave(id: string) {
+		const [one, session] = [this.member(id), this.talkOf(id)?.session];
+		if (!one || !session) return;
+		await heart.end(id, session);
+		one.session = one.seen = one.heard = undefined;
+		delete this.#sent[id];
+		this.troubles[id] = undefined;
+	}
+	/** Atiende lo que los bots han dicho y no se había atendido, también lo que dijeron con Tarima cerrada. */
+	attend() {
+		for (const one of this.data.team) {
+			const core = heart.bot(one.id);
+			if (core && core.name !== one.name) one.name = core.name;
+			const talk = this.talkOf(one.id);
+			if (!talk?.read) continue;
+			let mark: Mark = {};
+			let asked = '';
+			for (const said of talk.spoken) {
+				if (said.by === 'person') {
+					({ text: asked, mark } = heardFrom(said.text));
+					continue;
+				}
+				if (said.at <= (one.heard ?? 0)) continue;
+				one.heard = said.at;
+				const focus = mark.studio ?? (mark.about?.kind === 'pieza' ? mark.about.id : undefined);
+				const { hooks, proposals } = offered(said.text, { id: said.id, bot: one.id, at: said.at }, this.data, focus);
+				const here = mark.studio && this.helping?.bot === one.id && this.helping.piece === mark.studio;
+				const hinted = here ? this.#hint(mark.studio!, { bot: one.id, asked, words: plainly(said.text) || 'Mira a ver qué te parece.' }, hooks, proposals) : undefined;
+				// Lo que se le pidió en el estudio y se ve allí, ya está leído.
+				if (here) one.seen = Math.max(one.seen ?? 0, said.at);
+				for (const it of proposals) if (it !== hinted) this.offer(it);
+			}
+		}
+		const now = this.helping;
+		if (now && !this.#waits(now.bot)) this.helping = undefined;
+	}
+
+	// El bot que ayuda en el Estudio: se le pide algo sobre la pieza y lo que ofrece se usa con un toque.
+	hints = $state<Record<string, Hint>>({});
+	helping = $state.raw<{ piece: string; bot: string }>();
+	async help(id: string, bot: string, asked: string) {
+		if (!this.piece(id) || this.helping) return;
+		delete this.hints[id];
+		this.helping = { piece: id, bot };
+		if (!(await this.ask(bot, asked, undefined, { studio: id }))) this.helping = undefined;
+	}
+	/** Lo que se enseña en el estudio de lo que contestó. Cuál de las propuestas va ahí, y ya no aparte. */
+	#hint(id: string, base: Pick<Hint, 'bot' | 'asked' | 'words'>, hooks: string[], proposals: Proposal[]): Proposal | undefined {
+		const one = proposals.find((it) => (it.does === 'guion' || it.does === 'textos' || it.does === 'portada') && it.piece === id);
+		if (one?.does === 'guion') this.hints[id] = { ...base, kind: 'guion', script: one.script, hook: one.hook };
+		else if (one?.does === 'textos') this.hints[id] = { ...base, kind: 'textos', versions: one.versions };
+		else if (one?.does === 'portada') this.hints[id] = { ...base, kind: 'portadas', covers: one.covers };
+		else if (hooks.length) this.hints[id] = { ...base, kind: 'ganchos', hooks };
+		else this.hints[id] = { ...base, kind: 'dicho' };
+		return one;
+	}
+	/** Se queda con lo que ofreció. */
+	accept(id: string, hook?: string, cover?: Cover) {
+		const [piece, hint] = [this.piece(id), this.hints[id]];
+		if (!piece || !hint) return;
+		this.#act(`Cambió «${piece.title}»`, () => {
+			if (hint.kind === 'ganchos' && hook) {
+				if (piece.script[0] && piece.script[0].say === piece.hook) piece.script[0].say = hook;
+				if (piece.hook) piece.hooks = [...piece.hooks.filter((one) => one !== hook), piece.hook];
+				piece.hook = hook;
+			}
+			if (hint.kind === 'portadas' && cover) piece.cover = $state.snapshot(cover) as Cover;
+			if (hint.kind === 'guion') {
+				piece.script = $state.snapshot(hint.script) as Beat[];
+				if (hint.hook) piece.hook = hint.hook;
+			}
+			if (hint.kind === 'textos') piece.versions = woven(piece.versions, $state.snapshot(hint.versions) as Version[]);
+		});
+		delete this.hints[id];
+	}
+	decline(id: string) {
+		delete this.hints[id];
+	}
+	/** Lo que se le señala a un bot de una pieza, un comentario, una idea o algo publicado. */
+	aboutOf(kind: About['kind'], id: string): About | undefined {
+		const piece = kind === 'pieza' || kind === 'salida' ? this.piece(id) : undefined;
+		if (piece) {
+			const one = this.outcomeOf(id);
+			return { kind, id, title: piece.title, said: [one ? `${brief(one.views)} vistas, ${times(one.times)} tu media` : `En ${stageName(piece.stage)}`, ...(piece.hook ? [`Gancho: ${piece.hook}`] : [])] };
+		}
+		const comment = kind === 'comentario' ? this.comment(id) : undefined;
+		if (comment) return { kind, id, title: `${comment.who} en ${comment.net}`, said: [comment.text] };
+		const idea = kind === 'idea' ? this.idea(id) : undefined;
+		if (idea) return { kind, id, title: idea.title, said: idea.why ? [idea.why] : [] };
+	}
+}
+
+export const desk = new Desk();

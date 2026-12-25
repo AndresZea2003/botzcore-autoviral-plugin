@@ -1,0 +1,307 @@
+<script lang="ts">
+	import { Blank, Button } from '@botzcore/ui';
+	import Bot from '@lucide/svelte/icons/bot';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import Clapperboard from '@lucide/svelte/icons/clapperboard';
+	import Fingerprint from '@lucide/svelte/icons/fingerprint';
+	import Palette from '@lucide/svelte/icons/palette';
+	import Database from '@lucide/svelte/icons/database';
+	import Plus from '@lucide/svelte/icons/plus';
+	import TrendingUp from '@lucide/svelte/icons/trending-up';
+	import Workflow from '@lucide/svelte/icons/workflow';
+	import { desk } from '../desk/desk.svelte';
+	import { brief, count, date, moment, times } from '../desk/said';
+	import { nets, stageName } from '../desk/types';
+	import Face from '../ui/Face.svelte';
+	import NetMark from '../ui/NetMark.svelte';
+	import { shell } from '../ui/shell.svelte';
+	import Thumb from '../ui/Thumb.svelte';
+	import { at } from '../shell/route.svelte';
+
+	// El canal como lo vería quien lo sigue: quién es, sus cifras y sus videos en cuadrícula. En el teléfono, además, los accesos a lo
+	// que no cabe en la barra de abajo.
+	const used = $derived(nets.filter((one) => desk.accountOf(one.value)));
+	const handle = $derived(used.length ? desk.accountOf(used[0].value) : undefined);
+	const sum = (key: 'views' | 'follows') => desk.outcomes.reduce((all, one) => all + one[key], 0);
+
+	type Tab = 'publicados' | 'vistos' | 'programados' | 'marcha';
+	let tab = $state<Tab>('publicados');
+	const planned = $derived([...new Set(desk.coming.map((one) => one.piece))].flatMap((id) => desk.piece(id) ?? []));
+	const making = $derived(desk.making.filter((one) => !planned.includes(one)));
+	const tabs = $derived([
+		{ value: 'publicados' as Tab, label: 'Lo último', many: 0 },
+		{ value: 'vistos' as Tab, label: 'Lo más visto', many: 0 },
+		{ value: 'programados' as Tab, label: 'Programados', many: planned.length },
+		{ value: 'marcha' as Tab, label: 'En marcha', many: making.length }
+	]);
+	const out = $derived(desk.out.map((one) => ({ ...one, fate: desk.outcomeOf(one.piece.id) })).sort((a, b) => (tab === 'vistos' ? (b.fate?.views ?? 0) - (a.fate?.views ?? 0) : b.at - a.at)));
+	const firstOf = (piece: string) => Math.min(...desk.comingOf(piece).map((one) => one.at));
+</script>
+
+{#snippet way(name: string, Icon: typeof Bot, to: string | (() => void))}
+	<li>
+		{#if typeof to === 'string'}<a href={at(to)}><span class="sign"><Icon size={22} strokeWidth={1.75} /></span>{name}</a>
+		{:else}<button type="button" onclick={to}><span class="sign"><Icon size={22} strokeWidth={1.75} /></span>{name}</button>{/if}
+	</li>
+{/snippet}
+
+<div class="scroll">
+	<div class="page">
+		<div class="wall" aria-hidden="true"></div>
+		<header>
+			<span class="face"><Face who="canal" name={desk.name} size={shell.phone.current ? 96 : 128} /></span>
+			<div class="who">
+				<h1 class:page-title={!shell.phone.current} aria-label={desk.name}><input aria-label="Cómo se llama tu canal" placeholder="Ponle nombre a tu canal" maxlength="60" autocomplete="off" spellcheck="false" bind:value={desk.data.name} /></h1>
+				{#if handle}<p class="quiet">{handle}</p>{/if}
+				{#if desk.data.kit.promise}<p class="promise clamp2">{desk.data.kit.promise}</p>{/if}
+				{#if used.length}<p class="used">{#each used as one (one.value)}<NetMark net={one.value} size={22} />{/each}</p>{/if}
+			</div>
+			<dl class="figures">
+				<div><dt>Publicadas</dt><dd>{count(desk.out.length)}</dd></div>
+				<div><dt>Vistas</dt><dd>{desk.outcomes.length ? brief(sum('views')) : '–'}</dd></div>
+				<div><dt>Nuevos</dt><dd>{desk.outcomes.length ? brief(sum('follows')) : '–'}</dd></div>
+			</dl>
+		</header>
+
+		{#if shell.phone.current}
+			<ul class="ways">
+				{@render way('Resultados', TrendingUp, '/resultados')}
+				{@render way('Tu marca', Fingerprint, '/marca')}
+				{@render way('Bots', Bot, '/bots')}
+				{@render way('Automático', Workflow, '/automatizaciones')}
+				{@render way('Aspecto', Palette, () => (shell.settings = 'aspecto'))}
+				{@render way('Datos', Database, () => (shell.settings = 'datos'))}
+			</ul>
+		{/if}
+
+		<div class="kinds" role="group" aria-label="Qué videos se ven">
+			{#each tabs as one (one.value)}<button type="button" class="chip" aria-pressed={tab === one.value} onclick={() => (tab = one.value)}>{one.label}{#if one.many}<span class="figures">{one.many}</span>{/if}</button>{/each}
+		</div>
+
+		{#if tab === 'publicados' || tab === 'vistos'}
+			{#if out.length}
+				<ul class="videos">
+					{#each out as one (one.piece.id)}
+						<li><button type="button" class="video" onclick={() => shell.show(one.piece.id)}><span class="cover"><Thumb piece={one.piece} tall views={one.fate?.views} /></span><strong class="clamp2">{one.piece.title}</strong><span class="quiet figures">{date(one.at)}{one.fate ? `, ${times(one.fate.times)} lo normal` : ''}</span></button></li>
+					{/each}
+				</ul>
+			{:else}<div class="sheet"><Blank title="Aún no hay nada publicado">Cuando digas que algo ya salió, lo verás aquí.{#snippet actions()}<Button look="primary" icon={Plus} label="Nueva pieza" onclick={() => (shell.piece = {})} />{/snippet}</Blank></div>{/if}
+		{:else}
+			{@const list = tab === 'programados' ? planned : making}
+			{#if list.length}
+				<ul class="videos">
+					{#each list as one (one.id)}
+						<li><a class="video" href={at(`/estudio?pieza=${one.id}`)}><span class="cover"><Thumb piece={one} tall /></span><strong class="clamp2">{one.title}</strong><span class="quiet figures">{tab === 'programados' ? moment(firstOf(one.id)) : stageName(one.stage)}</span></a></li>
+					{/each}
+				</ul>
+			{:else}<div class="sheet"><Blank title={tab === 'programados' ? 'Nada programado' : 'Nada en marcha'}>{tab === 'programados' ? 'Lo que tenga fecha de salida se verá aquí.' : 'Empieza una pieza y la verás aquí mientras la haces.'}{#snippet actions()}{#if tab === 'programados'}<Button look="primary" icon={CalendarClock} label="Programar" onclick={() => (shell.plan = {})} />{:else}<Button look="primary" icon={Clapperboard} label="Nueva pieza" onclick={() => (shell.piece = {})} />{/if}{/snippet}</Blank></div>{/if}
+		{/if}
+	</div>
+</div>
+
+<style>
+	.wall {
+		--wall: color-mix(in oklab, var(--color-ink) 9%, var(--color-page));
+		height: 9rem;
+		border-radius: var(--radius);
+	}
+	header {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		gap: 1.25rem;
+		align-items: end;
+		margin-bottom: 1.5rem;
+		padding-inline: 1.25rem;
+	}
+	.face {
+		position: relative;
+		align-self: start;
+		margin-top: -3rem;
+		border: 5px solid var(--color-page);
+		border-radius: 50%;
+	}
+	.who {
+		display: grid;
+		gap: 0.1875rem;
+		padding-top: 0.875rem;
+	}
+	.promise {
+		max-width: 44ch;
+		font-size: 0.875rem;
+		line-height: 1.25rem;
+	}
+	.used {
+		display: flex;
+		gap: 0.375rem;
+		margin-top: 0.375rem;
+	}
+	dl {
+		display: flex;
+		gap: 2rem;
+
+		& div {
+			display: flex;
+			flex-direction: column-reverse;
+			align-items: center;
+		}
+		& dd {
+			font-size: 1.375rem;
+			font-weight: 750;
+			letter-spacing: -0.015em;
+			line-height: 1.625rem;
+		}
+		& dt {
+			color: var(--color-muted);
+			font-size: 0.8125rem;
+		}
+	}
+	.kinds {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 1rem;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.videos {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(30%, 11.5rem), 1fr));
+		gap: 1.5rem 1rem;
+	}
+	.video {
+		display: grid;
+		gap: 0.125rem;
+		width: 100%;
+		border-radius: var(--radius);
+		text-align: left;
+		cursor: pointer;
+
+		&:hover .cover {
+			translate: 0 -4px;
+		}
+		&:focus-visible {
+			outline: 2px solid var(--color-ink);
+			outline-offset: 4px;
+		}
+		& strong {
+			font-size: 0.875rem;
+			font-weight: 600;
+			line-height: 1.1875rem;
+		}
+	}
+	.cover {
+		display: block;
+		margin-bottom: 0.375rem;
+		overflow: hidden;
+		border-radius: var(--radius);
+		transition: translate 220ms var(--ease-fluid);
+	}
+	@media (width < 48rem) {
+		.page {
+			padding-top: 0 !important;
+		}
+		.wall {
+			height: calc(var(--under) + 8rem);
+			margin-inline: -1rem;
+			border-radius: 0;
+		}
+		header {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.75rem;
+			justify-items: center;
+			padding: 0;
+			text-align: center;
+		}
+		.face {
+			justify-self: center;
+		}
+		.who {
+			justify-items: center;
+			padding: 0;
+		}
+		dl {
+			gap: 0;
+			width: 100%;
+
+			& div {
+				flex: 1;
+			}
+			& div + div {
+				box-shadow: -1px 0 0 var(--color-line);
+			}
+		}
+		.ways {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 0.875rem 0.25rem;
+			margin-bottom: 1.5rem;
+
+			& :is(a, button) {
+				display: grid;
+				justify-items: center;
+				gap: 0.375rem;
+				width: 100%;
+				border-radius: var(--radius);
+				font-size: 0.8125rem;
+				font-weight: 500;
+				cursor: pointer;
+
+				&:focus-visible {
+					outline: 2px solid var(--color-ink);
+				}
+				&:active .sign {
+					scale: 0.94;
+				}
+			}
+		}
+		.sign {
+			position: relative;
+			display: grid;
+			place-items: center;
+			width: 3.25rem;
+			height: 3.25rem;
+			border-radius: 50%;
+			background-color: color-mix(in oklab, var(--color-ink) 7%, transparent);
+			transition: scale 180ms var(--ease-fluid);
+		}
+		.kinds {
+			margin-inline: -1rem;
+			padding-inline: 1rem;
+		}
+		/* Tres por fila y pegadas, como el perfil de quien hace videos cortos: el título está al abrirlo. */
+		.videos {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 0.125rem;
+			margin-inline: -1rem;
+		}
+		.video {
+			border-radius: 0;
+
+			& > :is(strong, .quiet) {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+			}
+		}
+		.cover {
+			margin: 0;
+			border-radius: 0;
+		}
+	}
+	h1 input {
+		width: 100%;
+		padding: 0;
+		border-radius: var(--round-xs);
+		background: none;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: inherit;
+		text-overflow: ellipsis;
+		outline-offset: 4px;
+
+		&:focus-visible {
+			outline: 2px solid var(--color-ink);
+		}
+	}
+</style>

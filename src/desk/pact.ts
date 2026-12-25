@@ -1,0 +1,177 @@
+import { cut } from './craft';
+import { daysTo } from './said';
+import { inks, motifs, nets, stages, type About, type Beat, type Bot, type Cover, type Data, type Deed, type Ink, type Net, type Permit, type Pose, type Proposal, type Stage, type Version } from './types';
+
+// Lo que Tarima y un bot se dicen además de lo que se lee. Con cada mensaje de la persona va, aparte, cómo está el canal; y el bot, si quiere
+// dejar algo hecho, acaba lo que dice con un bloque que Tarima entiende. Ni lo uno ni lo otro se enseña en la conversación. Lo que un bot
+// manda se mira con lupa: lo que no cuadra, sobra.
+
+const fence = '```';
+const around = 'tarima-contexto';
+const inside = new RegExp(`\\s*${fence}${around}[\\s\\S]*?(?:${fence}|$)`, 'g');
+const blocks = /```tarima\s*\n([\s\S]*?)```/g;
+
+export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean };
+const short = (id: string) => id.slice(0, 8);
+const stamp = (at: number) => {
+	const day = new Date(at);
+	const pad = (one: number) => String(one).padStart(2, '0');
+	return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T${pad(day.getHours())}:${pad(day.getMinutes())}`;
+};
+
+/** Los formatos en que un bot puede dejar algo, con el permiso que piden. */
+const shapes: [Deed, string][] = [
+	['guion', '{"hace":"guion","pieza":"id","gancho":"primera frase","guion":[{"dice":"lo que se dice","ve":"lo que se ve"}]}'],
+	['guion', `{"hace":"textos","pieza":"id","textos":[{"red":"${nets.map((one) => one.value).join('|')}","titulo":"solo YouTube","texto":"…","etiquetas":["sin","almohadilla"]}]}`],
+	['portada', `{"hace":"portada","pieza":"id","portadas":[{"texto":"pocas palabras\\nen renglones","tinta":"${Object.keys(inks).join('|')}","dibujo":"${motifs.join('|')}","letra":"arriba|abajo|cerca"}]} (tres distintas)`],
+	['idea', '{"hace":"idea","titulo":"…","porque":"…","gancho":"…"}'],
+	['tarea', '{"hace":"tarea","tarea":"…","fecha":"AAAA-MM-DD","pieza":"id, si es de una"}'],
+	['mover', `{"hace":"mover","pieza":"id","a":"${stages.map((one) => one.value).join('|')}"}`],
+	['publicar', '{"hace":"programar","pieza":"id","salidas":[{"red":"…","cuando":"AAAA-MM-DDTHH:MM"}]}'],
+	['responder', '{"hace":"responder","comentario":"id","respuesta":"…"}'],
+	['plan', '{"hace":"plan","seguidores":500,"hasta":"AAAA-MM-DD","pasos":[{"tarea":"…","fecha":"AAAA-MM-DD"}]}'],
+	['marca', '{"hace":"marca","regla":"una regla de tono"}']
+];
+
+/** Lo que se le manda a un bot: lo que dice la persona y, aparte, cómo está el canal. */
+export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (deed: Deed) => Permit, mark: Mark = {}): string {
+	const now = Date.now();
+	const { kit } = data;
+	const list = (all: string[], most = 6) => all.slice(0, most).map((one) => cut(one, 160)).join(' / ');
+	const lines: string[] = [JSON.stringify(mark), 'Esto lo añade Tarima, el estudio de contenido de esta persona; ella no lo ve. Contesta a lo de arriba con naturalidad y en corto, sin mencionar este bloque ni los ids.'];
+	lines.push(`Ahora: ${stamp(now)}. Canal: ${data.name || 'sin nombre'}.${bot.does ? ` Aquí te dedicas a esto: ${bot.does}.` : ''}`);
+	const may = shapes.filter(([deed]) => can(deed) !== 'no').map(([, shape]) => shape);
+	if (mark.studio) may.unshift('{"hace":"ganchos","ganchos":["…","…","…"]}');
+	if (may.length) lines.push(`Si procede dejar algo en Tarima, acaba tu respuesta con un único bloque que empiece por ${fence}tarima y lleve una lista JSON con estos formatos, y no repitas en el texto lo que va dentro. Es una propuesta: no digas que ya está hecho ni publicado. Si solo hay que contestar, no pongas bloque.`, ...may);
+	const brand = [
+		kit.promise && `Promete: ${cut(kit.promise, 240)}`, kit.audience && `Le habla a: ${cut(kit.audience, 240)}`, kit.voice.length && `Suena así: ${list(kit.voice)}`, kit.avoid.length && `Nunca dice: ${list(kit.avoid)}`,
+		kit.closings.length && `Se despide: ${list(kit.closings, 3)}`, kit.series.length && `Series: ${list(kit.series.map((one) => one.name))}`, kit.tags.length && `Etiquetas: ${list(kit.tags.map((one) => one.tags.join(' ')), 3)}`
+	].filter(Boolean);
+	if (brand.length) lines.push('Marca:', ...(brand as string[]));
+
+	const focus = mark.studio ?? (mark.about?.kind === 'pieza' || mark.about?.kind === 'salida' ? mark.about.id : undefined);
+	const piece = data.pieces.find((one) => one.id === focus);
+	if (piece) {
+		lines.push(`Pieza de la que se habla: ${short(piece.id)} «${piece.title}», en ${piece.stage}. Redes: ${piece.versions.map((one) => one.net).join(', ') || 'sin elegir'}.`);
+		if (piece.hook) lines.push(`Gancho: ${cut(piece.hook, 200)}`);
+		if (piece.script.length) lines.push('Guion:', ...piece.script.slice(0, 14).map((one) => `- ${cut(one.say, 180)}${one.show ? ` [${cut(one.show, 80)}]` : ''}`));
+		const base = piece.versions.find((one) => one.text);
+		if (base) lines.push(`Texto en ${base.net}: ${cut(base.text, 400)}`);
+		lines.push(`Portada: «${piece.cover.words.replace(/\n/g, ' ')}», tinta ${piece.cover.ink}, dibujo ${piece.cover.motif}.`);
+		if (piece.note) lines.push(`Nota: ${cut(piece.note, 200)}`);
+	}
+	const making = data.pieces.filter((one) => !one.out).slice(0, 20);
+	if (making.length) {
+		lines.push('Tablero (id, etapa, título, redes, sale):');
+		for (const one of making) {
+			const next = data.posts.filter((it) => it.piece === one.id && !it.done).sort((a, b) => a.at - b.at)[0];
+			lines.push(`${short(one.id)} ${one.stage} «${cut(one.title, 70)}» ${one.versions.map((it) => it.net).join('+') || '-'} ${next ? stamp(next.at) : 'sin fecha'}`);
+		}
+	}
+	const results = data.pieces.filter((one) => one.out).flatMap((one) => {
+		const all = data.posts.filter((it) => it.piece === one.id && it.stats);
+		return all.length ? [{ one, views: all.reduce((sum, it) => sum + it.stats!.views, 0), follows: all.reduce((sum, it) => sum + it.stats!.follows, 0), at: Math.max(...all.map((it) => it.at)) }] : [];
+	}).sort((a, b) => b.at - a.at).slice(0, 10);
+	if (results.length) lines.push('Publicado, con las cifras que anotó la persona:', ...results.map(({ one, views, follows, at }) => `${short(one.id)} «${cut(one.title, 60)}» ${stamp(at)} ${views} vistas, ${follows} seguidores`));
+	else lines.push('Todavía no hay cifras de lo publicado: no te las inventes.');
+	const waiting = data.comments.filter((one) => !one.done || one.id === mark.about?.id).sort((a, b) => Number(b.id === mark.about?.id) - Number(a.id === mark.about?.id)).slice(0, 8);
+	if (waiting.length) lines.push('Comentarios por atender (id, red, quién):', ...waiting.map((one) => `${short(one.id)} ${one.net} ${one.who}: ${cut(one.text.replace(/\s+/g, ' '), 200)}`));
+	const tasks = data.tasks.filter((one) => !one.done && daysTo(one.due) < 8).slice(0, 8);
+	if (tasks.length) lines.push(`Tareas de la persona: ${tasks.map((one) => cut(one.text, 60)).join(' / ')}`);
+
+	return `${text}\n\n${fence}${around}\n${cut(lines.join('\n').replaceAll(fence, "'''").replace(`'''tarima y`, `${"`".repeat(3)}tarima y`), 9000)}\n${fence}`;
+}
+
+/** Lo que dijo la persona, sin lo que se le añadió, y de qué iba. */
+export function heardFrom(text: string): { text: string; mark: Mark } {
+	const at = text.indexOf(`${fence}${around}`);
+	if (at < 0) return { text, mark: {} };
+	let mark: Mark = {};
+	try {
+		const said = JSON.parse(text.slice(at).split('\n')[1] ?? '') as Mark;
+		if (said && typeof said === 'object') mark = said;
+	} catch {
+		// Sin esa línea se lee igual; solo no se sabe de qué iba.
+	}
+	return { text: text.slice(0, at).trim(), mark };
+}
+/** Lo que dijo un bot, sin el bloque; también mientras lo está escribiendo. */
+export function plainly(text: string, live = false): string {
+	const bare = text.replace(blocks, '').replace(/```tarima(?![-\w])[\s\S]*$/, '').replace(inside, '');
+	return (live ? bare.replace(/\n*`{1,3}(t(a(r(i(ma?)?)?)?)?)?$/, '') : bare).trim();
+}
+
+// Lo que trae el bloque.
+type Loose = Record<string, unknown>;
+const text = (value: unknown, most: number) => (typeof value === 'string' ? cut(value.trim(), most) : '');
+const all = (value: unknown): Loose[] => (Array.isArray(value) ? value.filter((one): one is Loose => !!one && typeof one === 'object') : []);
+const when = (value: unknown, hour = 17): number | undefined => {
+	if (typeof value !== 'string') return;
+	const at = new Date(/T/.test(value) ? value : `${value.slice(0, 10)}T${String(hour).padStart(2, '0')}:00`).getTime();
+	return Number.isFinite(at) ? at : undefined;
+};
+const netIn = (value: unknown): Net | undefined => nets.find((one) => one.value.toLowerCase() === String(value).toLowerCase())?.value;
+const beats = (value: unknown): Beat[] => all(value).slice(0, 40).flatMap((one) => (text(one.dice, 600) || text(one.ve, 400) ? [{ id: crypto.randomUUID(), say: text(one.dice, 600), show: text(one.ve, 400) }] : []));
+
+export type Offered = { hooks: string[]; proposals: Proposal[] };
+/** Lo que un bot deja en lo que dice, ya comprobado. `from` da a cada cosa siempre el mismo id: leído dos veces, sigue siendo una. */
+export function offered(said: string, from: { id: string; bot: string; at: number }, data: Pick<Data, 'pieces' | 'comments' | 'kit'>, focus?: string): Offered {
+	const out: Offered = { hooks: [], proposals: [] };
+	const words = cut(plainly(said).split('\n').find((one) => one.trim()) ?? '', 200);
+	const find = <One extends { id: string }>(those: One[], id: unknown) => (typeof id === 'string' && id.length >= 6 ? those.find((one) => one.id.startsWith(id.slice(0, 36))) : undefined);
+	for (const [, block] of said.matchAll(blocks)) {
+		let list: unknown;
+		try {
+			list = JSON.parse(block);
+		} catch {
+			continue;
+		}
+		for (const one of all(Array.isArray(list) ? list : [list]).slice(0, 12)) {
+			const base = { id: `${from.id}-${out.proposals.length}`, bot: from.bot, at: from.at, said: words };
+			const piece = find(data.pieces.filter((it) => !it.out), one.pieza) ?? (one.pieza === undefined ? data.pieces.find((it) => it.id === focus) : undefined);
+			if (one.hace === 'ganchos') out.hooks.push(...(Array.isArray(one.ganchos) ? one.ganchos.map((it) => text(it, 200)).filter(Boolean).slice(0, 6) : []));
+			if (one.hace === 'guion' && piece) {
+				const script = beats(one.guion);
+				if (script.length) out.proposals.push({ ...base, does: 'guion', piece: piece.id, hook: text(one.gancho, 200) || piece.hook || script[0].say, script });
+			}
+			if (one.hace === 'textos' && piece) {
+				const versions = all(one.textos).flatMap((it): Version[] => {
+					const net = netIn(it.red);
+					const tags = Array.isArray(it.etiquetas) ? it.etiquetas.map((tag) => text(tag, 60).replace(/[#\s]/g, '')).filter(Boolean).slice(0, 12) : [];
+					return net && text(it.texto, 5000) ? [{ net, ...(text(it.titulo, 120) && { title: text(it.titulo, 120) }), text: text(it.texto, 5000), tags }] : [];
+				});
+				if (versions.length) out.proposals.push({ ...base, does: 'textos', piece: piece.id, versions });
+			}
+			if (one.hace === 'portada' && piece) {
+				const covers = all(one.portadas).slice(0, 6).flatMap((it): Cover[] => {
+					const pose = it.letra === 'abajo' || it.letra === 'cerca' ? (it.letra as Pose) : undefined;
+					const motif = motifs.find((name) => name === it.dibujo) ?? piece.cover.motif;
+					return text(it.texto, 60) ? [{ words: text(it.texto, 60), ink: (String(it.tinta) in inks ? it.tinta : piece.cover.ink) as Ink, motif, ...(pose && { pose }) }] : [];
+				});
+				if (covers.length) out.proposals.push({ ...base, does: 'portada', piece: piece.id, covers, pick: 0 });
+			}
+			if (one.hace === 'idea' && text(one.titulo, 140)) out.proposals.push({ ...base, does: 'idea', idea: { title: text(one.titulo, 140), why: text(one.porque, 400), ...(text(one.gancho, 160) && { hook: text(one.gancho, 160) }) } });
+			if (one.hace === 'tarea' && text(one.tarea, 140)) out.proposals.push({ ...base, does: 'tarea', task: text(one.tarea, 140), due: when(one.fecha) ?? new Date().setHours(17, 0, 0, 0), ...(piece && one.pieza !== undefined && { piece: piece.id }) });
+			if (one.hace === 'mover' && piece && stages.some((it) => it.value === one.a) && piece.stage !== one.a) out.proposals.push({ ...base, does: 'mover', piece: piece.id, to: one.a as Stage });
+			if (one.hace === 'programar' && piece) {
+				const posts = all(one.salidas).flatMap((it) => {
+					const [net, at] = [netIn(it.red), when(it.cuando, 19)];
+					return net && at && at > Date.now() ? [{ net, at }] : [];
+				}).filter((it, at, those) => those.findIndex((other) => other.net === it.net) === at);
+				if (posts.length) out.proposals.push({ ...base, does: 'publicar', piece: piece.id, posts });
+			}
+			if (one.hace === 'responder') {
+				const comment = find(data.comments, one.comentario);
+				if (comment && !comment.done && text(one.respuesta, 2000)) out.proposals.push({ ...base, does: 'responder', comment: comment.id, draft: text(one.respuesta, 2000) });
+			}
+			if (one.hace === 'plan') {
+				const follows = Math.round(Number(one.seguidores));
+				const until = when(one.hasta);
+				const steps = all(one.pasos).slice(0, 12).flatMap((it) => (text(it.tarea, 140) ? [{ text: text(it.tarea, 140), due: when(it.fecha) ?? until ?? Date.now() }] : []));
+				if (follows > 0 && follows < 1e9 && until && until > Date.now() && steps.length) out.proposals.push({ ...base, does: 'plan', follows, until, steps });
+			}
+			if (one.hace === 'marca' && text(one.regla, 160) && !data.kit.voice.includes(text(one.regla, 160))) out.proposals.push({ ...base, does: 'marca', rule: text(one.regla, 160) });
+		}
+	}
+	return out;
+}

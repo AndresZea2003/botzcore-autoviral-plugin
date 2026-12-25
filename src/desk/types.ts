@@ -1,0 +1,188 @@
+import type { Look, Mood } from '@botzcore/ui';
+import type { Pointed } from '../shell/heart.svelte';
+
+// Lo que hay en el taller de un canal: ideas, piezas, publicaciones, comentarios, resultados, la marca y los bots.
+
+/** Las redes donde se publica: dónde se abre cada una, qué admite y en qué sitio del teléfono se ve. `limit` son las letras que caben. */
+export const nets = [
+	{ value: 'TikTok', url: 'https://www.tiktok.com/tiktokstudio', limit: 4000, format: 'Video vertical', note: 'El texto apoya al video: una frase y pocas etiquetas.' },
+	{ value: 'Instagram', url: 'https://www.instagram.com', limit: 2200, format: 'Reel', note: 'Lo primero que se lee son unas 125 letras.' },
+	{ value: 'YouTube', url: 'https://studio.youtube.com', limit: 5000, titled: 100, format: 'Short', note: 'El título es lo que más se lee: dilo claro.' },
+	{ value: 'Facebook', url: 'https://business.facebook.com', limit: 5000, format: 'Reel', note: 'Una pregunta al final invita a comentar.' },
+	{ value: 'Threads', url: 'https://www.threads.net', limit: 500, format: 'Hilo corto', note: 'Mejor como si hablaras: sin etiquetas.' },
+	{ value: 'X', url: 'https://x.com', limit: 280, format: 'Publicación', note: 'Caben 280 letras, contando los espacios.' }
+] as const satisfies readonly { value: string; url: string; limit: number; titled?: number; format: string; note: string }[];
+export type Net = (typeof nets)[number]['value'];
+export const netOf = (value: Net): { value: Net; url: string; limit: number; titled?: number; format: string; note: string } => nets.find((one) => one.value === value)!;
+
+/** Por dónde va una pieza hasta estar lista. Al publicarse sale del tablero. */
+export const stages = [
+	{ value: 'idea', label: 'Idea', next: 'Escribir el guion' },
+	{ value: 'guion', label: 'Guion', next: 'Pasar a grabar' },
+	{ value: 'grabacion', label: 'Grabación', next: 'Pasar a edición' },
+	{ value: 'edicion', label: 'Edición', next: 'Dar por lista' },
+	{ value: 'lista', label: 'Lista', next: 'Programar' }
+] as const;
+export type Stage = (typeof stages)[number]['value'];
+export const stageName = (stage: Stage) => stages.find((one) => one.value === stage)!.label;
+
+/** Las tintas de una portada: el papel, la letra y el dibujo. */
+export const inks = {
+	tomate: ['#dd3a1b', '#fff3d9', '#ffc91f'],
+	maiz: ['#ffc91f', '#17130d', '#dd3a1b'],
+	cielo: ['#1d63bd', '#ffffff', '#ffc91f'],
+	mata: ['#0f7550', '#fdf1cf', '#ff9fb6'],
+	rosa: ['#ff9fb6', '#1f1015', '#c92a16'],
+	noche: ['#17140f', '#ffc91f', '#ee5230'],
+	papel: ['#f3eee3', '#17130d', '#1d63bd']
+} as const;
+export type Ink = keyof typeof inks;
+export const inkNames: Record<Ink, string> = { tomate: 'Tomate', maiz: 'Maíz', cielo: 'Cielo', mata: 'Mata', rosa: 'Rosa', noche: 'Noche', papel: 'Papel' };
+/** Lo que se dibuja en una portada. */
+export const motifs = ['huevo', 'olla', 'platano', 'limon', 'taza', 'reloj', 'bombillo', 'bici', 'mapa', 'sol', 'bandas', 'puntos', 'nada'] as const;
+export type Motif = (typeof motifs)[number];
+/** Una portada: lo que dice, en qué tinta y con qué dibujo, o con una foto. */
+export type Cover = { words: string; ink: Ink; motif: Motif; photo?: string; pose?: Pose };
+/** Cómo se compone: la letra arriba, si no se dice; abajo, o con el dibujo enorme, que se sale. */
+export type Pose = 'abajo' | 'cerca';
+
+/** Un trozo del guion: lo que se dice y lo que se ve. `shot`, si ya se grabó. */
+export type Beat = { id: string; say: string; show: string; shot?: boolean };
+/** Lo que se lee en una red. `title` solo donde lo hay. */
+export type Version = { net: Net; title?: string; text: string; tags: string[] };
+/** Una pieza de contenido, de la idea a estar lista. `versions` son las redes donde saldrá, cada una con lo suyo. */
+export type Piece = { id: string; title: string; stage: Stage; owner: Owner; series?: string; hook: string; hooks: string[]; script: Beat[]; versions: Version[]; cover: Cover; since: number; due?: number; note?: string; /** Si ya salió: entonces no está en el tablero. */ out?: boolean };
+
+/** Cómo le fue a algo publicado, anotado por la persona. `kept` es qué parte del video se ve de media, de 0 a 1, si se sabe. */
+export type Stats = { views: number; saves: number; follows: number; kept?: number };
+/** Una pieza en una red, a una hora. */
+export type Post = { id: string; piece: string; net: Net; at: number; by: Owner; done?: boolean; stats?: Stats };
+
+/** Algo de lo que se podría hacer una pieza: propio, o de un bot. */
+export type Idea = { id: string; title: string; why: string; hook?: string; net?: Net; by: Owner; at: number };
+
+/** De qué va lo que alguien escribe. */
+export const kinds = [
+	{ value: 'pregunta', label: 'Pregunta' },
+	{ value: 'colaboracion', label: 'Colaboración' },
+	{ value: 'idea', label: 'Te da una idea' },
+	{ value: 'elogio', label: 'Elogio' },
+	{ value: 'critica', label: 'Crítica' }
+] as const;
+export type Kind = (typeof kinds)[number]['value'];
+export const kindName = (kind: Kind) => kinds.find((one) => one.value === kind)!.label;
+/** Un comentario en una publicación, o un mensaje privado, que la persona pega aquí. `done` si ya está atendido. */
+export type Comment = { id: string; net: Net; who: string; piece?: string; private?: boolean; at: number; text: string; kind: Kind; done?: boolean; answers: { id: string; by: Owner; at: number; text: string }[] };
+
+export type Series = { name: string; said: string; ink: Ink };
+/** Lo que hace que una pieza se reconozca como de este canal. Lo leen todos los bots. */
+export type Kit = { promise: string; audience: string; voice: string[]; avoid: string[]; colors: { name: string; value: string }[]; tags: { name: string; tags: string[] }[]; closings: string[]; series: Series[] };
+
+export type Task = { id: string; piece?: string; text: string; due: number; done: boolean; doneAt?: number; /** Si es un paso del plan de crecimiento. */ goal?: string };
+/** A dónde se quiere llegar: cuántos seguidores nuevos, desde cuándo y hasta cuándo. Sus pasos son tareas. */
+export type Goal = { id: string; bot: string; follows: number; since: number; until: number };
+
+/** Lo que un bot puede hacer, y que hace solo, pidiendo permiso o nunca. */
+export const deeds = [
+	{ value: 'publicar', label: 'Programar', said: 'En qué redes sale una pieza y a qué hora.' },
+	{ value: 'responder', label: 'Preparar respuestas', said: 'A comentarios y mensajes, con tu tono.' },
+	{ value: 'guion', label: 'Escribir guiones', said: 'Ganchos, guiones y textos de cada red.' },
+	{ value: 'portada', label: 'Hacer miniaturas', said: 'Las pone en la pieza.' },
+	{ value: 'idea', label: 'Guardar ideas', said: 'Temas que encajan contigo.' },
+	{ value: 'mover', label: 'Mover piezas', said: 'De una etapa a otra del tablero.' },
+	{ value: 'tarea', label: 'Crear tareas', said: 'Para ti, con su fecha.' },
+	{ value: 'plan', label: 'Fijar el plan', said: 'La meta de crecimiento y sus pasos.' },
+	{ value: 'marca', label: 'Cambiar la marca', said: 'El tono, las etiquetas y las despedidas.' }
+] as const;
+export type Deed = (typeof deeds)[number]['value'];
+export const permits = [
+	{ value: 'no', label: 'No puede' },
+	{ value: 'pide', label: 'Pide permiso' },
+	{ value: 'solo', label: 'Lo hace solo' }
+] as const;
+export type Permit = (typeof permits)[number]['value'];
+
+export const areas = [
+	{ value: 'ideas', label: 'Ideas y guion' },
+	{ value: 'produccion', label: 'Producción' },
+	{ value: 'publicacion', label: 'Publicación' },
+	{ value: 'comunidad', label: 'Comunidad' },
+	{ value: 'resultados', label: 'Resultados' }
+] as const;
+export type Area = (typeof areas)[number]['value'];
+export const areaOf = (bot: { area?: Area }): Area => bot.area ?? 'ideas';
+export const areaName = (area: Area) => areas.find((one) => one.value === area)!.label;
+export type Craft = 'guionista' | 'miniaturas' | 'productor' | 'publicador' | 'community' | 'marcas' | 'estratega' | 'analista';
+/**
+ * Un bot de botzcore en el equipo de este canal: `id` es el suyo allí. Lo que es (su nombre, su cara, sus reglas) lo guarda botzcore; aquí, a
+ * qué se dedica en el canal. `alone`, lo que hace sin pedir permiso; `never`, lo que no puede ni proponer, y `paused`, si está en pausa.
+ * `session` es la conversación que Tarima tiene con él, `heard` y `seen`, cuándo se dijo lo último suyo que ya se atendió y lo último que la persona leyó.
+ */
+export type Member = { id: string; name: string; does: string; area?: Area; craft?: Craft; alone?: Deed[]; never?: Deed[]; paused?: boolean; session?: string; heard?: number; seen?: number };
+/** Un miembro del equipo con lo que botzcore sabe de él. `here`, si sigue existiendo allí. */
+export type Bot = Omit<Member, 'session' | 'heard' | 'seen'> & { look: Look; rules: string[]; here: boolean };
+/** Cuántas letras caben en el nombre de un bot: las mismas que en botzcore. */
+export const nameLength = 32;
+/** Quien lleva algo: la persona (`yo`) o uno de sus bots, por su id. */
+export type Owner = string;
+
+/** Algo de lo que se habla con un bot sin salir de donde se está: qué es, y lo que se le señala de ello. Una copia, por si se borra. */
+export type About = { kind: 'pieza' | 'comentario' | 'idea' | 'salida'; id: string; title: string; said: string[] };
+/** `offers` son las propuestas que un bot trae con lo que dice, para decidirlas ahí mismo; `pointed`, los archivos que señala. */
+export type Line = { id: string; at: number; by: Owner; text: string; about?: About; offers?: string[]; pointed?: Pointed[]; auto?: boolean };
+export type Doing = { mood: Mood; words: string };
+/** La conversación con un bot: lleva su id. */
+export type Room = { id: string; bots: string[]; said: Line[]; unread?: number };
+
+/** Lo que pone en marcha una automatización. */
+export const triggers = [
+	{ value: 'lista', label: 'una pieza queda lista' },
+	{ value: 'edicion', label: 'una pieza pasa a edición' },
+	{ value: 'pregunta', label: 'alguien hace una pregunta' },
+	{ value: 'colaboracion', label: 'llega una propuesta de colaboración' },
+	{ value: 'hueco', label: 'mañana no sale nada' }
+] as const;
+export type Trigger = (typeof triggers)[number]['value'];
+/** Lo que hace un bot entonces, y con qué permiso va. */
+export const actions = [
+	{ value: 'programar', label: 'busca cuándo sacarla', for: ['lista'], deed: 'publicar' },
+	{ value: 'adaptar', label: 'escribe el texto de cada red', for: ['lista'], deed: 'guion' },
+	{ value: 'miniatura', label: 'hace tres miniaturas para elegir', for: ['edicion', 'lista'], deed: 'portada' },
+	{ value: 'responder', label: 'prepara la respuesta', for: ['pregunta', 'colaboracion'], deed: 'responder' },
+	{ value: 'guardar', label: 'saca una idea de ahí', for: ['pregunta'], deed: 'idea' },
+	{ value: 'llenar', label: 'busca algo listo para llenar el hueco', for: ['hueco'], deed: 'publicar' },
+	{ value: 'tarea', label: 'te deja una tarea', for: ['edicion', 'lista', 'pregunta', 'colaboracion', 'hueco'], deed: 'tarea' }
+] as const satisfies readonly { value: string; label: string; for: readonly Trigger[]; deed: Deed }[];
+export type Action = (typeof actions)[number]['value'];
+export type Recipe = { id: string; bot: string; when: Trigger; does: Action; on: boolean; runs: { at: number; text: string }[] };
+
+/** Lo que un bot quiere hacer y espera el visto bueno. */
+export type Proposal = { id: string; bot: string; at: number; said: string } & (
+	| { does: 'publicar'; piece: string; posts: { net: Net; at: number }[] }
+	| { does: 'responder'; comment: string; draft: string }
+	| { does: 'guion'; piece: string; hook: string; script: Beat[] }
+	| { does: 'textos'; piece: string; versions: Version[] }
+	| { does: 'portada'; piece: string; covers: Cover[]; pick: number }
+	| { does: 'plan'; follows: number; until: number; steps: { text: string; due: number; piece?: string }[] }
+	| { does: 'idea'; idea: Pick<Idea, 'title' | 'why' | 'hook' | 'net'>; piece?: string }
+	| { does: 'mover'; piece: string; to: Stage }
+	| { does: 'tarea'; task: string; due: number; piece?: string }
+	| { does: 'marca'; rule: string }
+);
+
+/** Algo que pasó, para contarlo todo seguido. */
+export type Happening = { id: string; at: number; by: Owner; text: string; piece?: string };
+
+/** Qué permiso hace falta para cada cosa que se propone. */
+export const deedOf = (one: Pick<Proposal, 'does'>): Deed => (one.does === 'textos' ? 'guion' : one.does);
+
+/**
+ * Todo lo que Tarima guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
+ * hicieron, y `photos`, las que hay guardadas aparte.
+ */
+export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[] };
+/** Un canal por estrenar. */
+export const blank = (): Data => ({
+	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [],
+	kit: { promise: '', audience: '', voice: [], avoid: [], colors: [], tags: [], closings: [], series: [] }
+});

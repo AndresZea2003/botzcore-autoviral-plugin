@@ -1,0 +1,153 @@
+/*
+ * La temática Pantalla, la de siempre al entrar: el lenguaje de las apps de video. Fondo liso, blanco o casi negro, para que el color lo
+ * pongan las portadas; píldoras en lo que se pulsa, miniaturas redondeadas y un marco granate. Dos colores, cada uno con su
+ * oficio: el rojo es de la persona (publicar, lo que avanza, dónde va), y el turquesa, de los bots (lo que proponen).
+ * Como las demás, solo cambia tokens y unas pocas piezas.
+ */
+:host([data-look='pantalla']) {
+	--font-sans: 'Roboto Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+
+	--color-page: light-dark(#ffffff, #0f0f0f);
+	--color-ink: light-dark(#0f0f0f, #f1f1f1);
+	--color-muted: light-dark(#5c5c5c, #aaaaaa);
+	--color-card: light-dark(#ffffff, #1b1b1b);
+	--color-line: light-dark(rgb(15 15 15 / 0.1), rgb(241 241 241 / 0.12));
+	--color-line-strong: light-dark(rgb(15 15 15 / 0.2), rgb(241 241 241 / 0.24));
+	--color-problem: light-dark(#b3261e, #ff8f86);
+	--color-good: light-dark(#0b6e4f, #6fd6ae);
+	--color-warning: light-dark(#8a5a00, #f5c451);
+	--color-acting: light-dark(#086b75, #5fdbe6);
+	--color-link: light-dark(#065fd4, #7ab8ff);
+
+	--sheen: transparent;
+	--vignette: transparent;
+	--scrim: rgb(0 0 0 / 0.6);
+	--radius: 0.875rem;
+	--surface: var(--color-card);
+
+	--wall: light-dark(#f4f4f4, #0a0a0a);
+	--doodle: light-dark(rgb(15 15 15 / 0.075), rgb(241 241 241 / 0.06));
+	--theirs: light-dark(#ffffff, #262626);
+	--ours: light-dark(#ffdfe5, #57202c);
+	--bubble: 1.125rem;
+	--read: light-dark(#086b75, #5fdbe6);
+	--accent: #e8103a;
+	--on-accent: #ffffff;
+	/* Lo que está elegido dentro de una pantalla, en gris: el rojo dice dónde se está solo en el marco. */
+	--picked: light-dark(rgb(15 15 15 / 0.07), rgb(241 241 241 / 0.13));
+
+	& .page-title {
+		font-size: 1.75rem;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		line-height: 2.125rem;
+	}
+	& :is(.part-title, .settings-title, .modal-title) {
+		font-weight: 700;
+		letter-spacing: -0.01em;
+	}
+	& .part-title {
+		font-size: 1.125rem;
+	}
+
+	/* El marco: granate en claro y en oscuro, para que lo blanco o lo negro de dentro resalte. Con su `color-scheme`, todo lo que lleva dentro toma sus colores de oscuro. */
+	& #lateral {
+		--frame: #3d0a18;
+		--color-muted: #d9adb7;
+		--color-line: rgb(255 225 231 / 0.16);
+		--color-line-strong: rgb(255 225 231 / 0.32);
+		--picked: rgb(255 225 231 / 0.12);
+		color-scheme: dark;
+		border: 0;
+		background-color: var(--frame);
+		box-shadow: none;
+		color: #fff3f5;
+	}
+	& #lateral {
+		--color-ink: #fff3f5;
+
+		&.over {
+			box-shadow: 0 24px 56px -24px rgb(0 0 0 / 0.5);
+		}
+		& .way.current {
+			background-color: var(--accent);
+			color: #ffffff;
+			font-weight: 650;
+
+			& :is(.sign, .many) {
+				color: inherit;
+			}
+		}
+	}
+
+	/* Píldoras. */
+	& .settings-button {
+		border-radius: 999px;
+
+		&.primary {
+			background-color: var(--accent);
+			color: var(--on-accent);
+			font-weight: 650;
+
+			&:hover:not(:disabled) {
+				background-color: color-mix(in oklab, var(--accent) 88%, #000);
+			}
+		}
+	}
+	& .chip {
+		border-radius: 0.5625rem;
+		background-color: light-dark(rgb(15 15 15 / 0.06), rgb(241 241 241 / 0.11));
+		box-shadow: none;
+		color: var(--color-ink);
+
+		&:hover {
+			background-color: light-dark(rgb(15 15 15 / 0.11), rgb(241 241 241 / 0.18));
+		}
+	}
+	& .chip[aria-pressed='true'],
+	& .chip[aria-current] {
+		background-color: var(--color-ink);
+		color: var(--color-page);
+	}
+
+	/* En el teléfono, dónde se está va en gris y crear es lo único rojo. */
+	& .tab-bar {
+		--tab-current: var(--picked);
+		--on-tab: var(--color-ink);
+		--drop-rim: none;
+	}
+	& .round.make {
+		background-color: var(--accent);
+		color: var(--on-accent);
+	}
+
+	/* Lo que reposa en la página: una raya fina, sin sombra. */
+	& .sheet {
+		box-shadow: inset 0 0 0 1px var(--color-line);
+	}
+
+	/* Lo que un bot propone, en turquesa. */
+	& .offer {
+		--color-line: light-dark(rgb(6 70 78 / 0.18), rgb(160 235 242 / 0.17));
+		--color-muted: light-dark(#35595e, #a3c3c7);
+		background-color: light-dark(#dcf6f8, #14292c);
+		box-shadow: none;
+
+		& .settings-input {
+			background-color: light-dark(rgb(255 255 255 / 0.75), rgb(0 0 0 / 0.3));
+		}
+	}
+}
+@media (width < 48rem) {
+	:host([data-look='pantalla']) {
+		& .page-title {
+			font-size: 2.125rem;
+			font-weight: 800;
+			letter-spacing: -0.025em;
+			line-height: 2.375rem;
+		}
+		& .chip {
+			border-radius: 0.6875rem;
+		}
+	}
+}

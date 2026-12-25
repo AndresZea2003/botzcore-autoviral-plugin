@@ -1,0 +1,43 @@
+# botzcore-tarima-plugin
+
+Tarima: el estudio de quien crea contenido, dentro de botzcore. Ideas, guiones, portadas, calendario, comentarios y resultados de un
+canal, con los bots de la persona en el equipo. Es un plugin de botzcore como cualquier otro: se añade por su enlace, se enciende, y
+tiene su página en `/plugin/tarima`.
+
+## Cambiarle el nombre
+
+El nombre que se lee está solo en `plugin.json` (`name`): la app lo lee del kit (`src/shell/given.svelte.ts`). El `id` es otra cosa:
+da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo después de publicar es empezar de cero.
+
+## Qué es de verdad
+
+- **Los bots y sus chats.** Son los de la persona en botzcore. Cada bot del equipo tiene una conversación suya llamada «Tarima»; su
+  nombre, su aspecto y sus reglas se cambian en botzcore al cambiarlos aquí. Sacarlo del equipo no lo borra.
+- **Lo que proponen.** Con cada mensaje va cómo está el canal, y el bot puede acabar el suyo con un bloque que Tarima entiende
+  (`src/desk/pact.ts`): un guion, textos por red, portadas, ideas, fechas, tareas, un plan. Se propone o se hace según sus permisos.
+- **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore, y se ven desde cualquier aparato de la persona.
+
+## Qué no hace todavía, y lo dice
+
+- **No entra en ninguna red.** Publicar y contestar lo hace la persona: Tarima avisa de lo que toca, copia el texto y abre la red.
+- **No trae cifras ni comentarios.** Se anotan y se pegan a mano. Sin ellos, las pantallas están vacías y dicen qué falta.
+- **No genera imágenes.** Las portadas las compone la propia Tarima. Si un bot señala una imagen en su chat, se puede usar de portada.
+- **Las automatizaciones solo funcionan con Tarima abierta.** Para que un bot haga algo a una hora, se programa en botzcore.
+
+## Cómo está hecho
+
+- `src/ui.ts` monta la página en una raíz en sombra, con sus estilos dentro.
+- `src/shell` es lo que la une a botzcore: `heart` (bots y chats, con `/client.js`), `kept` (guardar, partido en trozos de 16.000
+  letras y en dos juegos, para que un corte no deje sin nada), `merge` (juntar cambios de dos sitios), `route` (la dirección).
+- `src/desk` son los datos y lo que se puede hacer con ellos; `src/pages` y `src/ui`, lo que se ve.
+
+## Trabajar en ella
+
+```
+bun install
+bun run dev     # http://localhost:47233, el enlace que se añade en botzcore
+bun run check   # tipos, pruebas, compilación y plugin.json
+bun run pack    # lo que se publica, en dist/: plugin.json, ui.js, icon.svg
+```
+
+`.github/workflows/release.yml` publica al subir una etiqueta `v…`. Aún no se ha publicado ninguna versión.

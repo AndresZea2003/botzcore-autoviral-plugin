@@ -1,0 +1,147 @@
+/* Lo que se repite en las pantallas: la página que se desliza, su cabecera, las filas y las columnas. */
+.scroll {
+	height: 100%;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.page {
+	max-width: 74rem;
+	margin-inline: auto;
+	padding: 1.5rem 1.5rem 4rem;
+}
+.nothing {
+	display: grid;
+	place-items: center;
+	height: 100%;
+}
+/* Dos o tres cosas del mismo peso, del mismo alto. */
+.halves,
+.thirds {
+	display: grid;
+	gap: 1rem;
+}
+@media (width >= 48rem) {
+	.halves {
+		grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+	}
+	.thirds {
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	}
+}
+/* Filas que llevan a algo: quién o qué, lo que es, y un dato al final. */
+.rows {
+	padding: 0 0.375rem 0.5rem;
+
+	& > li > :is(a, button) {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		width: 100%;
+		min-height: 3.5rem;
+		padding: 0.375rem 0.625rem;
+		border-radius: var(--round-md);
+		text-align: left;
+		cursor: pointer;
+		outline-offset: -2px;
+		transition: background-color 180ms var(--ease-fluid);
+
+		&:is(:hover, :active) {
+			background-color: color-mix(in oklab, var(--color-ink) 5%, transparent);
+		}
+		&:focus-visible {
+			outline: 2px solid var(--color-ink);
+		}
+	}
+	& .end {
+		flex: none;
+		color: var(--color-muted);
+		font-size: 0.75rem;
+		text-align: right;
+	}
+}
+.lines-of {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	flex: 1;
+	min-width: 0;
+	line-height: 1.3125rem;
+
+	& strong {
+		font-size: 0.875rem;
+		font-weight: 600;
+	}
+}
+.clamp2 {
+	display: -webkit-box;
+	overflow: hidden;
+	line-clamp: 2;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.marks {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 0.25rem;
+}
+.hidden-words {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+/* Un formulario de un diálogo, y las opciones que se tocan en él. */
+.form {
+	display: grid;
+	gap: 1rem;
+}
+.toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4375rem;
+	min-height: 2.25rem;
+	padding: 0.25rem 0.75rem 0.25rem 0.375rem;
+	border-radius: 999px;
+	box-shadow: inset 0 0 0 1px var(--color-line-strong);
+	color: var(--color-muted);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	cursor: pointer;
+	outline-offset: 2px;
+	transition:
+		background-color 180ms var(--ease-fluid),
+		color 180ms var(--ease-fluid);
+
+	& > :first-child {
+		transition: opacity 180ms var(--ease-fluid), filter 180ms var(--ease-fluid);
+	}
+	&[aria-pressed='false'] > :first-child {
+		filter: grayscale(1);
+		opacity: 0.55;
+	}
+	&[aria-pressed='true'] {
+		background-color: color-mix(in oklab, var(--color-ink) 8%, transparent);
+		box-shadow: inset 0 0 0 1.5px var(--color-ink);
+		color: var(--color-ink);
+	}
+	&:focus-visible {
+		outline: 2px solid var(--color-ink);
+	}
+}
+@media (width < 48rem) {
+	.lines-of strong {
+		font-size: 1rem;
+	}
+	.rows > li > :is(a, button) {
+		min-height: 4rem;
+	}
+	.rows .end {
+		font-size: 0.8125rem;
+	}
+	.toggle {
+		min-height: 2.75rem;
+		padding-right: 1rem;
+		font-size: 0.9375rem;
+	}
+}
