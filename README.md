@@ -4,6 +4,10 @@ Autoviral: el estudio de quien crea contenido, dentro de botzcore. Ideas, guione
 canal, con los bots de la persona en el equipo. Es un plugin de botzcore como cualquier otro: se añade por su enlace, se enciende, y
 tiene su página en `/plugin/autoviral`.
 
+Se añade en botzcore, en Ajustes, Plugins, con este enlace:
+
+    https://github.com/AndresZea2003/botzcore-autoviral-plugin/releases/latest/download
+
 ## Cambiarle el nombre
 
 El nombre que se lee está solo en `plugin.json` (`name`): la app lo lee del kit (`src/shell/given.svelte.ts`). El `id` es otra cosa:
@@ -46,4 +50,4 @@ bun run check   # tipos, pruebas, compilación y plugin.json
 bun run pack    # lo que se publica, en dist/: plugin.json, ui.js, icon.svg
 ```
 
-`.github/workflows/release.yml` publica al subir una etiqueta `v…`. Aún no se ha publicado ninguna versión.
+`.github/workflows/release.yml` publica al subir una etiqueta `v…`, que ha de ser la versión de `plugin.json`.
