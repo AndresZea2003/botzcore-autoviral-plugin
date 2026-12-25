@@ -116,7 +116,7 @@ export type Craft = 'guionista' | 'miniaturas' | 'productor' | 'publicador' | 'c
 /**
  * Un bot de botzcore en el equipo de este canal: `id` es el suyo allí. Lo que es (su nombre, su cara, sus reglas) lo guarda botzcore; aquí, a
  * qué se dedica en el canal. `alone`, lo que hace sin pedir permiso; `never`, lo que no puede ni proponer, y `paused`, si está en pausa.
- * `session` es la conversación que Tarima tiene con él, `heard` y `seen`, cuándo se dijo lo último suyo que ya se atendió y lo último que la persona leyó.
+ * `session` es la conversación que Autoviral tiene con él, `heard` y `seen`, cuándo se dijo lo último suyo que ya se atendió y lo último que la persona leyó.
  * `voice` es la voz con que habla en las llamadas, y `calls`, las últimas que hubo.
  */
 export type Member = { id: string; name: string; does: string; area?: Area; craft?: Craft; alone?: Deed[]; never?: Deed[]; paused?: boolean; voice?: string; session?: string; heard?: number; seen?: number; calls?: Called[] };
@@ -187,7 +187,7 @@ export type Happening = { id: string; at: number; by: Owner; text: string; piece
 export const deedOf = (one: Pick<Proposal, 'does'>): Deed => (one.does === 'textos' ? 'guion' : one.does);
 
 /**
- * Todo lo que Tarima guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
+ * Todo lo que Autoviral guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
  * hicieron, y `photos`, las que hay guardadas aparte.
  */
 export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[] };

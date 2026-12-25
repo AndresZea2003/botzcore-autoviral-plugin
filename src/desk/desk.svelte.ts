@@ -44,7 +44,7 @@ export type Hint = { bot: string; asked: string; words: string } & ({ kind: 'gan
 /** Cómo le fue a una pieza, sumando sus redes; `times` es cuántas veces lo normal del canal. */
 export type Outcome = { piece: Piece; posts: Post[]; views: number; saves: number; follows: number; kept?: number; at: number; times: number };
 
-const draftKey = 'tarima:pendiente';
+const draftKey = 'autoviral:pendiente';
 /** Hasta dónde se ha leído y atendido a un bot. */
 const heardIn = (one?: Member) => (one ? { session: one.session, heard: one.heard, seen: one.seen, calls: one.calls } : {});
 
@@ -832,7 +832,7 @@ class Desk {
 		this.last = undefined;
 		this.data.groups = this.data.groups.filter((one) => one.id !== id);
 	}
-	/** Atiende lo que los bots han dicho y no se había atendido, también lo que dijeron con Tarima cerrada. */
+	/** Atiende lo que los bots han dicho y no se había atendido, también lo que dijeron con Autoviral cerrada. */
 	attend() {
 		for (const one of this.data.team) {
 			const core = heart.bot(one.id);

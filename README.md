@@ -1,8 +1,8 @@
-# botzcore-tarima-plugin
+# botzcore-autoviral-plugin
 
-Tarima: el estudio de quien crea contenido, dentro de botzcore. Ideas, guiones, portadas, calendario, comentarios y resultados de un
+Autoviral: el estudio de quien crea contenido, dentro de botzcore. Ideas, guiones, portadas, calendario, comentarios y resultados de un
 canal, con los bots de la persona en el equipo. Es un plugin de botzcore como cualquier otro: se añade por su enlace, se enciende, y
-tiene su página en `/plugin/tarima`.
+tiene su página en `/plugin/autoviral`.
 
 ## Cambiarle el nombre
 
@@ -11,24 +11,24 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 
 ## Qué es de verdad
 
-- **Los bots y sus chats.** Son los de la persona en botzcore. Cada bot del equipo tiene una conversación suya llamada «Tarima»; su
+- **Los bots y sus chats.** Son los de la persona en botzcore. Cada bot del equipo tiene una conversación suya llamada «Autoviral»; su
   nombre, su aspecto y sus reglas se cambian en botzcore al cambiarlos aquí. Sacarlo del equipo no lo borra.
-- **Los grupos.** Varios bots en un chat («Tarima: <nombre>» en botzcore). Contestan por turnos, y con @ solo a quien se nombra.
+- **Los grupos.** Varios bots en un chat («Autoviral: <nombre>» en botzcore). Contestan por turnos, y con @ solo a quien se nombra.
 - **Las llamadas.** Se habla con un bot o un grupo y se le oye con la voz del dispositivo. Lo dicho va por el mismo camino que un mensaje
   escrito y queda en el chat. Entender lo que se dice lo hace el navegador: donde no sabe, en la llamada se escribe.
 - **La pantalla de un bot.** Se ve junto a su chat, se toma y se devuelve, si el equipo que lo mueve tiene pantalla que darle.
   Es la suya de botzcore, en la máquina en que contesta. Hasta que la persona no se la activa no la tiene: el bot la pide en el chat y
-  Tarima enseña qué supone y un botón. Nunca se activa sola, tampoco en una automatización.
-- **Lo que proponen.** Con cada mensaje va cómo está el canal, y el bot puede acabar el suyo con un bloque que Tarima entiende
+  Autoviral enseña qué supone y un botón. Nunca se activa sola, tampoco en una automatización.
+- **Lo que proponen.** Con cada mensaje va cómo está el canal, y el bot puede acabar el suyo con un bloque que Autoviral entiende
   (`src/desk/pact.ts`): un guion, textos por red, portadas, ideas, fechas, tareas, un plan. Se propone o se hace según sus permisos.
 - **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore, y se ven desde cualquier aparato de la persona.
 
 ## Qué no hace todavía, y lo dice
 
-- **No entra en ninguna red.** Publicar y contestar lo hace la persona: Tarima avisa de lo que toca, copia el texto y abre la red.
+- **No entra en ninguna red.** Publicar y contestar lo hace la persona: Autoviral avisa de lo que toca, copia el texto y abre la red.
 - **No trae cifras ni comentarios.** Se anotan y se pegan a mano. Sin ellos, las pantallas están vacías y dicen qué falta.
-- **No genera imágenes.** Las portadas las compone la propia Tarima. Si un bot señala una imagen en su chat, se puede usar de portada.
-- **Las automatizaciones solo funcionan con Tarima abierta.** Para que un bot haga algo a una hora, se programa en botzcore.
+- **No genera imágenes.** Las portadas las compone la propia Autoviral. Si un bot señala una imagen en su chat, se puede usar de portada.
+- **Las automatizaciones solo funcionan con Autoviral abierta.** Para que un bot haga algo a una hora, se programa en botzcore.
 
 ## Cómo está hecho
 

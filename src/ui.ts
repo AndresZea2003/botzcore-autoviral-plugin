@@ -10,14 +10,14 @@ import Tile from './Tile.svelte';
 import { wear } from './ui/looks.svelte.ts';
 import { pace } from './ui/pace.ts';
 
-// Tarima es un plugin de botzcore como cualquier otro: su parte de página recibe una caja, lo que botzcore le da a todo plugin (su
+// Autoviral es un plugin de botzcore como cualquier otro: su parte de página recibe una caja, lo que botzcore le da a todo plugin (su
 // kit) y qué enseñar de sí. Se pinta en una raíz en sombra propia, para que sus estilos no toquen los de la página ni los de la página
 // los suyos. El tema claro u oscuro sí llega de ella, porque las variables y `color-scheme` cruzan la sombra.
 
 /** Lo que solo vale dicho en la página, y no dentro de una sombra: las letras y las propiedades registradas. Una vez. */
 function announce() {
-	if (document.getElementById('tarima-pagina')) return;
-	const style = Object.assign(document.createElement('style'), { id: 'tarima-pagina' });
+	if (document.getElementById('autoviral-pagina')) return;
+	const style = Object.assign(document.createElement('style'), { id: 'autoviral-pagina' });
 	style.textContent = `${fonts}\n${(sheet.match(/@property\s+[^{]+\{[^}]*\}/g) ?? []).join('\n')}`;
 	document.head.append(style);
 }
@@ -26,13 +26,13 @@ function announce() {
 function shaded(name: string) {
 	announce();
 	const host = document.createElement('div');
-	host.dataset.tarima = name;
+	host.dataset.autoviral = name;
 	const root = host.attachShadow({ mode: 'open' });
 	// Los de cada pieza los añade Svelte detrás de estos, y así ganan a igualdad de condiciones.
 	const style = document.createElement('style');
 	style.textContent = sheet;
-	const target = Object.assign(document.createElement('div'), { className: 'tarima' });
-	const atop = Object.assign(document.createElement('div'), { className: 'tarima atop' });
+	const target = Object.assign(document.createElement('div'), { className: 'autoviral' });
+	const atop = Object.assign(document.createElement('div'), { className: 'autoviral atop' });
 	root.append(style, target, atop);
 	wear(host);
 	if (pace.slow) host.dataset.lento = '';
@@ -64,7 +64,7 @@ const parts: Parts = {
 		} else {
 			const made = shaded('pagina');
 			into.append(made.host);
-			(globalThis as { __tarimaAtop?: HTMLElement }).__tarimaAtop = made.atop;
+			(globalThis as { __autoviralAtop?: HTMLElement }).__autoviralAtop = made.atop;
 			[where.host, where.atop] = [made.host, made.atop];
 			route.listen(made.root);
 			const aside = document.createElement('div');
@@ -82,7 +82,7 @@ const parts: Parts = {
 				void unmount(here.app);
 				here.aside.remove();
 				where.host = where.atop = undefined;
-				delete (globalThis as { __tarimaAtop?: HTMLElement }).__tarimaAtop;
+				delete (globalThis as { __autoviralAtop?: HTMLElement }).__autoviralAtop;
 			}, 250);
 		};
 	},

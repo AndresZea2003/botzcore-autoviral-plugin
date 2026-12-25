@@ -2,7 +2,7 @@ import { given } from './given.svelte.ts';
 import { heart } from './heart.svelte.ts';
 import { mark, most, split } from './parts.ts';
 
-// Lo que Tarima guarda en botzcore, con los datos del entorno de la persona y en la máquina que los tiene: viaja con ellos y se ve igual
+// Lo que Autoviral guarda en botzcore, con los datos del entorno de la persona y en la máquina que los tiene: viaja con ellos y se ve igual
 // desde cualquier sitio. Va partido (parts.ts) en dos juegos: se escribe entero en el que no se usa, se comprueba y solo entonces se dice
 // que es el bueno. Un corte a medias nunca deja sin nada.
 

@@ -1,14 +1,14 @@
 import type { Kit } from '../kit.ts';
 
 // Dónde se está. Las pantallas hablan de sus direcciones como si fueran las de una web entera («/tablero», «/estudio?pieza=…»); en la
-// barra del navegador van detrás de la de este plugin («/plugin/tarima/tablero»), así que atrás, adelante y recargar funcionan. Quien
+// barra del navegador van detrás de la de este plugin («/plugin/autoviral/tablero»), así que atrás, adelante y recargar funcionan. Quien
 // cambia de página es botzcore (`kit.open`).
 
-const home = 'http://tarima';
+const home = 'http://autoviral';
 
 class Route {
 	#kit?: Kit;
-	#base = '/plugin/tarima';
+	#base = '/plugin/autoviral';
 	url = $state.raw(new URL('/', home));
 	/** De dónde se vino, si fue yendo hacia delante. */
 	before?: URL;

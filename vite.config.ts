@@ -10,13 +10,13 @@ import { defineConfig, type Plugin } from 'vite';
  * `document.body`: fuera de la sombra, donde no llegan sus estilos. Aquí se pone dentro, en el sitio que deja src/ui.ts.
  */
 const atop: Plugin = {
-	name: 'tarima-encima',
+	name: 'autoviral-encima',
 	enforce: 'pre',
 	transform: {
 		filter: { id: /[\\/]node_modules[\\/](@ark-ui[\\/]svelte[\\/].*[\\/]portal\.svelte|@botzcore[\\/]ui[\\/].*\.(js|svelte))(\?.*)?$/ },
 		handler(code) {
 			// Y donde escribe la persona, sobre lo que se posa una foto al verla entera, también está dentro.
-			if (/document\??\.body/.test(code)) return code.replace(/globalThis\.document\?\.body|\bdocument\.body/g, '(globalThis.__tarimaAtop ?? document.body)').replace("document.querySelector('[data-perch]')", "(globalThis.__tarimaAtop?.getRootNode() ?? document).querySelector('[data-perch]')");
+			if (/document\??\.body/.test(code)) return code.replace(/globalThis\.document\?\.body|\bdocument\.body/g, '(globalThis.__autoviralAtop ?? document.body)').replace("document.querySelector('[data-perch]')", "(globalThis.__autoviralAtop?.getRootNode() ?? document).querySelector('[data-perch]')");
 		}
 	}
 };

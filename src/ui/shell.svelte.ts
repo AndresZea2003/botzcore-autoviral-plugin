@@ -6,7 +6,7 @@ import type { About, Area, Craft, Stage } from '../desk/types';
 // Lo que rodea a las pantallas: el lateral, la ficha abierta (va en la dirección, así que atrás y adelante la siguen),
 // el buscador, los formularios y lo que se avisa.
 
-const kept = 'tarima:lateral';
+const kept = 'autoviral:lateral';
 
 class Shell {
 	/** Si el lateral cabe al lado de la pantalla, o va por encima. */

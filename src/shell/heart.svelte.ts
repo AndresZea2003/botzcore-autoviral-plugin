@@ -3,7 +3,7 @@ import { SvelteMap } from 'svelte/reactivity';
 
 // Los bots de verdad: los de la persona en botzcore, en la máquina que guarda sus datos. Se habla con ese motor como lo hace la app de
 // botzcore, con lo que ella misma reparte para eso (`/client.js`); aquí solo se le da un sitio donde Svelte se entere de cada cambio.
-// Cada bot del equipo tiene una conversación propia de Tarima, que es una sesión suya en botzcore.
+// Cada bot del equipo tiene una conversación propia de Autoviral, que es una sesión suya en botzcore.
 
 /** Un bot, con lo que aquí se lee de él. */
 export type Core = { id: string; name: string; created: number; rules: string; look?: string | null; /** En qué máquina contesta, si se le dio una. */ machine?: string | null };
@@ -115,8 +115,8 @@ export function words(why: string): string {
 	return said[why] ?? `botzcore no pudo hacerlo (${why}).`;
 }
 
-/** Cómo se llama en botzcore la conversación de Tarima con un bot. */
-export const sessionName = 'Tarima';
+/** Cómo se llama en botzcore la conversación de Autoviral con un bot. */
+export const sessionName = 'Autoviral';
 /** Y la de un grupo, que cada uno de los suyos tiene la suya. */
 export const groupName = (name: string) => `${sessionName}: ${name}`.slice(0, 60);
 const ours = (name: string | null) => !!name && (name === sessionName || name.startsWith(`${sessionName}: `));
@@ -248,7 +248,7 @@ class Heart {
 		return this.#engine?.bots ?? [];
 	}
 	bot = (id: string) => this.bots.find((one) => one.id === id);
-	/** La conversación de Tarima con un bot: la que se dice o, si no está, la última que hay. */
+	/** La conversación de Autoviral con un bot: la que se dice o, si no está, la última que hay. */
 	talk = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined) ?? [...this.#talks.values()].filter((one) => one.bot === bot && one.name === sessionName).sort((a, b) => (a.session < b.session ? 1 : -1))[0];
 
 	/** La de un grupo, que se busca por la suya y por ninguna otra. */
@@ -280,7 +280,7 @@ class Heart {
 	look = (bot: string, look: string) => this.#do({ ask: 'bot.look', bot, look });
 	rule = (bot: string, rules: string) => this.#do({ ask: 'bot.rule', bot, rules });
 	#opening = new Map<string, Promise<string>>();
-	/** La conversación de Tarima con un bot, que se empieza si no la hay. */
+	/** La conversación de Autoviral con un bot, que se empieza si no la hay. */
 	converse(bot: string, name = sessionName, session?: string): Promise<string> {
 		const which = `${bot}/${name}`;
 		const had = this.#opening.get(which);

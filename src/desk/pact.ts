@@ -2,14 +2,14 @@ import { cut } from './craft';
 import { daysTo } from './said';
 import { inks, motifs, nets, stages, type About, type Beat, type Bot, type Cover, type Data, type Deed, type Ink, type Net, type Permit, type Pose, type Proposal, type Stage, type Version } from './types';
 
-// Lo que Tarima y un bot se dicen además de lo que se lee. Con cada mensaje de la persona va, aparte, cómo está el canal; y el bot, si quiere
-// dejar algo hecho, acaba lo que dice con un bloque que Tarima entiende. Ni lo uno ni lo otro se enseña en la conversación. Lo que un bot
+// Lo que Autoviral y un bot se dicen además de lo que se lee. Con cada mensaje de la persona va, aparte, cómo está el canal; y el bot, si quiere
+// dejar algo hecho, acaba lo que dice con un bloque que Autoviral entiende. Ni lo uno ni lo otro se enseña en la conversación. Lo que un bot
 // manda se mira con lupa: lo que no cuadra, sobra.
 
 const fence = '```';
-const around = 'tarima-contexto';
+const around = 'autoviral-contexto';
 const inside = new RegExp(`\\s*${fence}${around}[\\s\\S]*?(?:${fence}|$)`, 'g');
-const blocks = /```tarima\s*\n([\s\S]*?)```/g;
+const blocks = /```autoviral\s*\n([\s\S]*?)```/g;
 
 export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean; /** Dicho en una llamada. */ spoken?: boolean; /** En un grupo, lo que la persona dijo de una vez a varios: el mismo para todos. */ turn?: string };
 const short = (id: string) => id.slice(0, 8);
@@ -38,11 +38,11 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (
 	const now = Date.now();
 	const { kit } = data;
 	const list = (all: string[], most = 6) => all.slice(0, most).map((one) => cut(one, 160)).join(' / ');
-	const lines: string[] = [JSON.stringify(mark), 'Esto lo añade Tarima, el estudio de contenido de esta persona; ella no lo ve. Contesta a lo de arriba con naturalidad y en corto, sin mencionar este bloque ni los ids.'];
+	const lines: string[] = [JSON.stringify(mark), 'Esto lo añade Autoviral, el estudio de contenido de esta persona; ella no lo ve. Contesta a lo de arriba con naturalidad y en corto, sin mencionar este bloque ni los ids.'];
 	lines.push(`Ahora: ${stamp(now)}. Canal: ${data.name || 'sin nombre'}.${bot.does ? ` Aquí te dedicas a esto: ${bot.does}.` : ''}`);
 	const may = shapes.filter(([deed]) => can(deed) !== 'no').map(([, shape]) => shape);
 	if (mark.studio) may.unshift('{"hace":"ganchos","ganchos":["…","…","…"]}');
-	if (may.length) lines.push(`Si procede dejar algo en Tarima, acaba tu respuesta con un único bloque que empiece por ${fence}tarima y lleve una lista JSON con estos formatos, y no repitas en el texto lo que va dentro. Es una propuesta: no digas que ya está hecho ni publicado. Si solo hay que contestar, no pongas bloque.`, ...may);
+	if (may.length) lines.push(`Si procede dejar algo en Autoviral, acaba tu respuesta con un único bloque que empiece por ${fence}autoviral y lleve una lista JSON con estos formatos, y no repitas en el texto lo que va dentro. Es una propuesta: no digas que ya está hecho ni publicado. Si solo hay que contestar, no pongas bloque.`, ...may);
 	lines.push(...more);
 	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
 	const brand = [
@@ -81,7 +81,7 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (
 	const tasks = data.tasks.filter((one) => !one.done && daysTo(one.due) < 8).slice(0, 8);
 	if (tasks.length) lines.push(`Tareas de la persona: ${tasks.map((one) => cut(one.text, 60)).join(' / ')}`);
 
-	return `${text}\n\n${fence}${around}\n${cut(lines.join('\n').replaceAll(fence, "'''").replace(`'''tarima y`, `${"`".repeat(3)}tarima y`), 9000)}\n${fence}`;
+	return `${text}\n\n${fence}${around}\n${cut(lines.join('\n').replaceAll(fence, "'''").replace(`'''autoviral y`, `${"`".repeat(3)}autoviral y`), 9000)}\n${fence}`;
 }
 
 /** Lo que un bot contesta en un grupo cuando no tiene nada que añadir: no se enseña. */
@@ -116,8 +116,8 @@ export const wantsScreen = (text: string): boolean => /(^|\n)[ \t]*<!--botz:desk
 export const given = 'He activado tu escritorio privado. Continúa la tarea pendiente.';
 /** Lo que dijo un bot, sin el bloque; también mientras lo está escribiendo. */
 export function plainly(text: string, live = false): string {
-	const bare = text.replace(blocks, '').replace(/```tarima(?![-\w])[\s\S]*$/, '').replace(inside, '').replace(signs, '');
-	return (live ? bare.replace(/(^|\n)[ \t]*<(!(-(-[^\n]*)?)?)?$/, '').replace(/\n*`{1,3}(t(a(r(i(ma?)?)?)?)?)?$/, '') : bare).trim();
+	const bare = text.replace(blocks, '').replace(/```autoviral(?![-\w])[\s\S]*$/, '').replace(inside, '').replace(signs, '');
+	return (live ? bare.replace(/(^|\n)[ \t]*<(!(-(-[^\n]*)?)?)?$/, '').replace(/\n*`{1,3}(a(u(t(o(v(i(r(al?)?)?)?)?)?)?)?)?$/, '') : bare).trim();
 }
 
 // Lo que trae el bloque.

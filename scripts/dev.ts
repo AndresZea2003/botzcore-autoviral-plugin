@@ -52,4 +52,4 @@ Bun.serve({
 		return new Response(file, { headers });
 	}
 });
-console.log(`Tarima en http://localhost:${port}`);
+console.log(`Autoviral en http://localhost:${port}`);

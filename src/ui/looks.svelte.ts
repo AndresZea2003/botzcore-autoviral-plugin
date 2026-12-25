@@ -1,5 +1,5 @@
 // Las temáticas: cada una es un aspecto entero (colores, letra, esquinas, fondo), en claro y en oscuro. La que se lleva va en la caja de
-// Tarima (`data-look`), que es por lo que se guían los estilos (css/layout.css, pantalla.css y afiche.css). Una nueva es una hoja de
+// Autoviral (`data-look`), que es por lo que se guían los estilos (css/layout.css, pantalla.css y afiche.css). Una nueva es una hoja de
 // estilos y una línea aquí. Es un gusto de cada aparato, así que se guarda en el navegador.
 
 export type Look = 'pantalla' | 'botzcore' | 'afiche';
@@ -25,7 +25,7 @@ export const looks: { value: Look; label: string; said: string; shown: Record<'p
 	}
 ];
 
-const kept = { look: 'tarima:tematica', wall: 'tarima:fondo', glass: 'tarima:cristal' };
+const kept = { look: 'autoviral:tematica', wall: 'autoviral:fondo', glass: 'autoviral:cristal' };
 const keep = (key: string, value: string) => {
 	try {
 		localStorage.setItem(key, value);

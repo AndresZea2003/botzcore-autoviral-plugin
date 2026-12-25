@@ -56,7 +56,7 @@
 	--round-xs: calc(var(--radius) * 0.3);
 	--surface: color-mix(in oklab, var(--color-card) 88%, transparent);
 }
-.tarima {
+.autoviral {
 	color: var(--color-ink);
 	font-family: var(--font-sans);
 	caret-color: var(--color-ink);

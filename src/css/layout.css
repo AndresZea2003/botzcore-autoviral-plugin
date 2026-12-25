@@ -17,7 +17,7 @@
 }
 
 /* El papel de cada temática; el de botzcore es el suyo, que se ve por debajo. */
-:host(:not([data-look='botzcore'])[data-tarima='pagina']) main {
+:host(:not([data-look='botzcore'])[data-autoviral='pagina']) main {
 	background-color: var(--color-page);
 }
 

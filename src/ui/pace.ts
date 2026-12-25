@@ -2,7 +2,7 @@ import { stage } from '../shell/stage';
 
 // Lo que da de sí este equipo. Donde no llega, se quita lo que más cuesta y menos se nota: el desenfoque del cristal y la nitidez
 // de la pintura. Se sabe por la memoria que dice tener, y sobre todo midiendo: si un vuelo va a tirones, el siguiente ya no.
-const kept = 'tarima:lento';
+const kept = 'autoviral:lento';
 export const pace = { slow: false };
 function slowDown() {
 	pace.slow = true;
