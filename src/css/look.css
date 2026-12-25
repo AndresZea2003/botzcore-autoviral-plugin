@@ -65,6 +65,10 @@
 	-webkit-tap-highlight-color: transparent;
 	text-rendering: optimizeLegibility;
 }
+/* Las listas y los menús, sobre la ventana desde la que se abren (41): la librería los deja en 40, detrás de ella. */
+.autoviral.atop :is([data-scope='select'], [data-scope='menu'])[data-part='content'] {
+	z-index: 42;
+}
 ::selection {
 	background-color: color-mix(in oklab, var(--color-ink) 18%, transparent);
 }
