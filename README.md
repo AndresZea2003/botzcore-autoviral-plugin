@@ -8,6 +8,8 @@ Se añade en botzcore, en Ajustes, Plugins, con este enlace:
 
     https://github.com/AndresZea2003/botzcore-autoviral-plugin/releases/latest/download
 
+Para tenerla con su icono y en su propia ventana: Configuración, Aplicación. En el teléfono, Canal, Aplicación.
+
 ## Cambiarle el nombre
 
 El nombre que se lee está solo en `plugin.json` (`name`): la app lo lee del kit (`src/shell/given.svelte.ts`). El `id` es otra cosa:

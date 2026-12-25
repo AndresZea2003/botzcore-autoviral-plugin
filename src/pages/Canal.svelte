@@ -75,7 +75,7 @@
 				{@render way('Cuenta', CircleUser, () => (shell.settings = 'cuenta'))}
 				{@render way('Aspecto', Palette, () => (shell.settings = 'aspecto'))}
 				{@render way('Datos', Database, () => (shell.settings = 'datos'))}
-				{#if !install.inside}{@render way('Instalar', Download, () => (shell.settings = 'app'))}{/if}
+				{#if !install.inside}{@render way('Aplicación', Download, () => (shell.settings = 'app'))}{/if}
 			</ul>
 		{/if}
 

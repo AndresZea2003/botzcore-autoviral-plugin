@@ -1,12 +1,10 @@
 <script lang="ts">
-	import Download from '@lucide/svelte/icons/download';
 	import Settings from '@lucide/svelte/icons/settings';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
 	import { desk } from '../desk/desk.svelte';
 	import { given } from '../shell/given.svelte';
-	import { install } from '../shell/install.svelte';
 	import { shell } from './shell.svelte';
 	import { groups } from './ways';
 	import { at as to, page } from '../shell/route.svelte';
@@ -48,12 +46,6 @@
 		{/each}
 	</nav>
 	<div class="last">
-		{#if install.ready && !install.inside}
-			<button type="button" class="way" title={shell.dock ? undefined : 'Instalar la aplicación'} onclick={() => (leave(), void install.ask())}>
-				<span class="sign"><Download size={17} strokeWidth={1.75} /></span>
-				<span class="name">Instalar la aplicación</span>
-			</button>
-		{/if}
 		<button type="button" class="way" title={shell.dock ? undefined : 'Configuración'} onclick={() => (leave(), (shell.settings = 'cuenta'))}>
 			<span class="sign"><Settings size={17} strokeWidth={1.75} /></span>
 			<span class="name">Configuración</span>
