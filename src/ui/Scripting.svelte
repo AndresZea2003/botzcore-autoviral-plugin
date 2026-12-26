@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { Button } from '@botzcore/ui';
+	import { ActionMenu, Button } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
 	import MonitorPlay from '@lucide/svelte/icons/monitor-play';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash from '@lucide/svelte/icons/trash-2';
@@ -12,7 +11,6 @@
 	import { lengthOf, secondsOf } from '../desk/craft';
 	import { clock } from '../desk/said';
 	import type { Beat, Piece } from '../desk/types';
-	import Options from './Options.svelte';
 	import Prompter from './Prompter.svelte';
 	import Tick from './Tick.svelte';
 
@@ -91,7 +89,7 @@
 					<label class="say"><span class="hidden-words">Se dice</span><textarea rows="1" bind:value={beat.say} placeholder="Lo que dices" onkeydown={(event) => onkeydown(event, at)}></textarea></label>
 					<label class="show"><span class="hidden-words">Se ve</span><textarea rows="1" bind:value={beat.show} placeholder="Lo que se ve"></textarea></label>
 					<span class="quiet figures long">{secondsIn(beat)} s</span>
-					<Options label="Opciones del momento {at + 1}" groups={optionsOf(at)} onact={(value) => act(value, at)}>{#snippet trigger()}<EllipsisVertical size={16} strokeWidth={1.75} />{/snippet}</Options>
+					<ActionMenu label="Opciones del momento {at + 1}" acts={optionsOf(at).flat()} onact={(value) => act(value, at)} />
 				</li>
 			{/each}
 		</ol>

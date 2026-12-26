@@ -94,7 +94,7 @@ export function noteOf(data: Data, does: string, can: (deed: Deed) => Permit, de
 	const waiting = desktop ? [] : data.comments.filter((one) => !one.done).slice(0, 6);
 	const tasks = data.tasks.filter((one) => !one.done && daysTo(one.due) < 8).slice(0, 6);
 	const out = [
-		`Canal: ${data.name || 'sin nombre'}.${does ? ` Aquí te dedicas a esto: ${cut(does, 60)}.` : ''}`,
+		`Canal: ${data.name || 'sin nombre'}.${does ? ` Aquí te dedicas a esto: ${cut(does, 200)}.` : ''}`,
 		...(may.length ? ['Formatos para dejar algo preparado:', ...may] : []),
 		...brandOf(data.kit).map((one) => cut(one, 200)),
 		...boardOf(data, 10), ...resultsOf(data, 4),

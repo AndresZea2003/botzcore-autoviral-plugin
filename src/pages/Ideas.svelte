@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { Blank, Button } from '@botzcore/ui';
+	import { ActionMenu, Blank, Button } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import Clapperboard from '@lucide/svelte/icons/clapperboard';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Team from '@lucide/svelte/icons/bot-message-square';
@@ -16,7 +15,6 @@
 	import Face from '../ui/Face.svelte';
 	import Head from '../ui/Head.svelte';
 	import NetMark from '../ui/NetMark.svelte';
-	import Options from '../ui/Options.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import { goto } from '../shell/route.svelte';
 
@@ -52,7 +50,7 @@
 	const optionsOf = (one: Idea) => [[...(artist ? [{ value: 'imagen', label: one.cover ? 'Hacerle otra imagen' : 'Hacerle una imagen', icon: ImagePlus }] : []), { value: 'editar', label: 'Editar', icon: Pencil }, { value: 'equipo', label: 'Comentar con un bot', icon: Team }], [{ value: 'fuera', label: 'Quitar', icon: Trash, danger: true }]];
 </script>
 
-{#snippet more(one: Idea)}<Options label="Opciones de «{one.title}»" groups={optionsOf(one)} onact={(value) => act(value, one)}>{#snippet trigger()}<EllipsisVertical size={16} strokeWidth={1.75} />{/snippet}</Options>{/snippet}
+{#snippet more(one: Idea)}<ActionMenu label="Opciones de «{one.title}»" acts={optionsOf(one).flat()} onact={(value) => act(value, one)} />{/snippet}
 
 <div class="scroll">
 	<div class="page">

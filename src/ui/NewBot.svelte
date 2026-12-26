@@ -5,13 +5,14 @@
 	import { untrack } from 'svelte';
 	import { crafts, type Trade } from '../desk/crafts';
 	import { desk } from '../desk/desk.svelte';
-	import { areas, nameLength, type Area } from '../desk/types';
+	import { describedAs } from '../desk/describe.svelte';
+	import { areas, doesLength, nameLength, type Area } from '../desk/types';
 	import { heart } from '../shell/heart.svelte';
 	import { shell } from './shell.svelte';
 	import { goto } from '../shell/route.svelte';
 
 	// Un bot para el equipo, en dos pasos: primero su oficio, y después quién lo hace, uno nuevo o uno que ya se tenga en botzcore. A ese no se
-	// le cambia nada allí: solo se le dice a qué se dedica aquí.
+	// le cambia nada allí, salvo a qué se dedica si la persona lo escribe o no lo tenía dicho.
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
 	const pick = <T,>(among: readonly T[], but?: T): T => {
@@ -67,7 +68,21 @@
 	});
 
 	const chosen = $derived(desk.others.find((one) => one.id === had));
-	const ready = $derived(!busy && heart.link === 'open' && (!!chosen || (!!name.trim() && !taken)));
+	let told = false;
+	/** A qué se dedica ya el que se eligió, si botzcore lo sabe. */
+	let known = $state<{ id: string; does?: string }>();
+	$effect(() => {
+		const id = had;
+		known = undefined;
+		if (told) [does, told] = [untrack(() => trade?.does) ?? '', false];
+		if (!id) return;
+		void describedAs(id).then((said) => {
+			if (had !== id) return;
+			known = { id, does: said };
+			if (said) [does, told] = [said, true];
+		});
+	});
+	const ready = $derived(!busy && heart.link === 'open' && ((!!chosen && !!known) || (!!name.trim() && !taken)));
 	async function make(event: SubmitEvent) {
 		event.preventDefault();
 		if (!ready) return;
@@ -75,7 +90,7 @@
 		[busy, trouble] = [true, ''];
 		try {
 			const id = chosen?.id ?? (await desk.hire({ ...what, name: name.trim().replace(/\s+/g, ' '), look }));
-			if (chosen) desk.join(chosen.id, { ...what, name: chosen.name });
+			if (chosen) desk.join(chosen.id, { ...what, name: chosen.name }, known?.does || undefined);
 			open = false;
 			void goto(`/equipo?con=${id}`);
 		} catch (error) {
@@ -112,7 +127,7 @@
 			{#if !trade}
 				<TextField label="Área" group><Select bind:value={area} options={[...areas]} label="Área" /></TextField>
 				<TextField label="A qué se dedica">
-					<input class="settings-input" bind:value={does} maxlength="60" autocomplete="off" placeholder="Por ejemplo, prepara los directos" />
+					<textarea class="settings-input" bind:value={does} rows="2" maxlength={doesLength} placeholder="Por ejemplo, prepara los directos"></textarea>
 				</TextField>
 			{/if}
 			{#if trouble || heart.link !== 'open'}<p class="late" role="status">{trouble || (heart.link === 'reaching' ? 'Buscando tus bots en botzcore…' : 'botzcore no contesta ahora.')}</p>{/if}

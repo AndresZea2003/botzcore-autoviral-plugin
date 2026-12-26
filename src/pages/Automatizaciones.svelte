@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { Blank, Button, ToggleRow } from '@botzcore/ui';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
+	import { ActionMenu, Blank, Button, ToggleRow } from '@botzcore/ui';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import FlaskConical from '@lucide/svelte/icons/flask-conical';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
@@ -14,7 +13,6 @@
 	import { actions, triggers, type Recipe } from '../desk/types';
 	import Face from '../ui/Face.svelte';
 	import Head from '../ui/Head.svelte';
-	import Options from '../ui/Options.svelte';
 	import { given, home } from '../shell/given.svelte';
 	import { heart } from '../shell/heart.svelte';
 	import { goto } from '../shell/route.svelte';
@@ -71,7 +69,7 @@
 									{#snippet face()}<Face who={one.bot} size={34} live={one.state === 'haciendo'} />{/snippet}
 								</ToggleRow></ul>
 							{/if}
-							<Options label="Opciones de la tarea" groups={optionsOf(one)} onact={(value) => actOn(value, one)}>{#snippet trigger()}<EllipsisVertical size={16} strokeWidth={1.75} />{/snippet}</Options>
+							<ActionMenu label="Opciones de la tarea" acts={optionsOf(one).flat()} onact={(value) => actOn(value, one)} />
 						</div>
 					{/each}
 				</div>
@@ -92,7 +90,7 @@
 							<ul><ToggleRow name="Cuando {sayWhen(one)}, {desk.nameOf(one.bot)} {does(one).label}." bind:checked={one.on} aside={desk.bot(one.bot)?.paused ? `${desk.nameOf(one.bot)} está en pausa: no lo hará.` : may[deed]}>
 								{#snippet face()}<Face who={one.bot} size={34} />{/snippet}
 							</ToggleRow></ul>
-							<Options label="Opciones de la automatización" groups={options} onact={(value) => act(value, one)}>{#snippet trigger()}<EllipsisVertical size={16} strokeWidth={1.75} />{/snippet}</Options>
+							<ActionMenu label="Opciones de la automatización" acts={options.flat()} onact={(value) => act(value, one)} />
 						</div>
 					{/each}
 				</div>

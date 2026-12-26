@@ -6,6 +6,7 @@
 	import { fade } from 'svelte/transition';
 	import { desk } from './desk/desk.svelte';
 	import { agenda } from './desk/agenda.svelte';
+	import { describe } from './desk/describe.svelte';
 	import { errands } from './desk/errands.svelte';
 	import './desk/shelf.svelte';
 	import { sweep } from './desk/files';
@@ -129,6 +130,7 @@
 
 	// Lo que los bots hacen a una hora, que lo lleva la agenda de botzcore.
 	onMount(() => agenda.begin());
+	onMount(() => describe.begin());
 
 	// Un encargo en las redes: se suelta lo que quedó a medias, y se dice cuando espera a la persona o acaba, si no lo está viendo.
 	$effect(() => {

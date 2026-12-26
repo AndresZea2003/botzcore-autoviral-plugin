@@ -48,6 +48,7 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 - **Los encargos solo avanzan con Autoviral abierta,** y no se programan solos: a la hora de publicar, Autoviral avisa y se lo encargas a un bot.
 - **No genera imágenes ni videos por su cuenta.** Eso depende de las herramientas de cada bot.
 - **Lo que un bot hace a una hora lo lleva la agenda de botzcore:** se ve y se cambia en los dos sitios, y se hace con Autoviral cerrada si el equipo que guarda tus datos está encendido. Sin escritorio propio, el bot solo escribe y propone: no entra en las redes ni publica.
+- **A qué se dedica un bot es su descripción en botzcore:** se lee y se cambia en los dos sitios. Con descripción, los demás bots de botzcore pueden consultarle.
 - **Las automatizaciones por algo que pasa,** como una pieza que queda lista, solo funcionan con Autoviral abierta.
 
 ## Cómo está hecho

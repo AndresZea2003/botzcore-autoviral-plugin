@@ -8,7 +8,13 @@ import { SvelteMap } from 'svelte/reactivity';
 /** Un bot, con lo que aquí se lee de él. */
 export type Core = { id: string; name: string; created: number; rules: string; look?: string | null; /** En qué máquina contesta, si se le dio una. */ machine?: string | null };
 /** Un archivo que un bot señala en lo que dice. */
-export type Pointed = { name: string; kind: string; size: number };
+export type Pointed = { name: string; kind: string; size: number; /** Dónde está en su máquina. */ path?: string };
+/** Por qué no se pudo, como lo dice botzcore, además de en palabras. */
+export class Undone extends Error {
+	constructor(readonly why: string) {
+		super(words(why));
+	}
+}
 export type Said = { id: string; by: 'person' | 'bot'; text: string; at: number; pointed?: Pointed[]; files?: Attached[] };
 /** Un archivo que va con algo que se dice: `preview` es su imagen pequeña, si la tiene. */
 export type Attached = { id: string; name: string; kind: string; size: number; preview?: string };
@@ -137,7 +143,7 @@ export const plannedName = `${sessionName}: a su hora`;
 export const groupName = (name: string) => `${sessionName}: ${name}`.slice(0, 60);
 const ours = (name: string | null) => !!name && (name === sessionName || name.startsWith(`${sessionName}: `));
 const key = (bot: string, session: string) => `${bot}/${session}`;
-const said = ({ id, by, text, at, pointed, files }: Said): Said => ({ id, by, text, at, ...(files?.length && { files: files.map(({ id, name, kind, size, preview }) => ({ id, name, kind, size, ...(preview && { preview }) })) }), ...(pointed?.length && { pointed: pointed.map(({ name, kind, size }) => ({ name, kind, size })) }) });
+const said = ({ id, by, text, at, pointed, files }: Said): Said => ({ id, by, text, at, ...(files?.length && { files: files.map(({ id, name, kind, size, preview }) => ({ id, name, kind, size, ...(preview && { preview }) })) }), ...(pointed?.length && { pointed: pointed.map(({ name, kind, size, path }) => ({ name, kind, size, ...(path && { path }) })) }) });
 
 /** Por qué una máquina no da todavía pantalla. */
 const setups: Record<string, string> = {
@@ -375,7 +381,21 @@ class Heart {
 		if (talk) talk.why = undefined;
 		return this.#do({ ask: 'chat.say', bot, session, text, ...(files.length && { files }) });
 	}
+	/** Que conteste a lo último que se le dijo, sin decirlo otra vez. Si ya no es lo último, o no se le puede pedir, se le dice de nuevo. */
+	async retry(bot: string, session: string) {
+		const talk = this.#talks.get(key(bot, session));
+		const last = talk?.spoken.at(-1);
+		const engine = this.#engine;
+		if (engine?.link !== 'open') throw new Error(words('away'));
+		if (!talk || last?.by !== 'person') return;
+		talk.why = undefined;
+		const refused = await engine.ask({ ask: 'chat.retry', bot, session, question: last.id });
+		if (refused === 'stale' || refused === 'denied') await this.say(bot, session, last.text, last.files);
+		else if (refused) throw new Error(words(refused));
+	}
 	stop = (bot: string, session: string) => this.#do({ ask: 'chat.stop', bot, session });
+	/** La vacía, y sigue siendo la misma: botzcore guarda lo dicho en su papelera. */
+	clear = (bot: string, session: string) => this.#do({ ask: 'session.clear', bot, session });
 	/** La quita: botzcore la guarda treinta días en su papelera. */
 	end = (bot: string, session: string) => this.#do({ ask: 'session.remove', bot, session });
 
@@ -470,11 +490,11 @@ class Heart {
 	/** Un archivo que un bot señaló, traído de la máquina en que está. */
 	async fetch(bot: string, session: string, spoken: string, nth: number, file: Pointed): Promise<Blob> {
 		const engine = this.#engine;
-		if (engine?.link !== 'open') throw new Error(words('away'));
+		if (engine?.link !== 'open') throw new Undone('away');
 		const parts: Uint8Array<ArrayBuffer>[] = [];
 		for (let at = 0; at < file.size; ) {
 			const got = await engine.pointed(bot, spoken, nth, at, 512 * 1024, session);
-			if ('refused' in got) throw new Error(words(got.refused));
+			if ('refused' in got) throw new Undone(got.refused);
 			if (!got.bytes.length) break;
 			parts.push(got.bytes);
 			at += got.bytes.length;

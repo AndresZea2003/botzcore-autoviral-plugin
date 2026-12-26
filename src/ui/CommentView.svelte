@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { ago, Button } from '@botzcore/ui';
+	import { ActionMenu, ago, Button } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import Plug from '@lucide/svelte/icons/plug';
@@ -16,7 +15,6 @@
 	import Cover from './Cover.svelte';
 	import Face from './Face.svelte';
 	import { lens } from './lens';
-	import Options from './Options.svelte';
 	import Proposal from './Proposal.svelte';
 	import { shell } from './shell.svelte';
 	import { answering, send as entrust } from './sending';
@@ -66,7 +64,7 @@
 		{#if phone}<a class="round" {@attach lens} href={at('/comentarios')} aria-label="Volver" onclick={(event) => shell.back(event)}><ChevronLeft size={24} strokeWidth={1.75} /></a>{/if}
 		<Face who="alguien" name={comment.who} size={36} />
 		<div class="lines-of"><strong class="cut">{comment.who}</strong><span class="quiet cut">{comment.private ? 'Mensaje' : 'Comentario'} en {comment.net}</span></div>
-		<Options label="Opciones" groups={options} onact={act}>{#snippet trigger()}<EllipsisVertical size={17} strokeWidth={1.75} />{/snippet}</Options>
+		<ActionMenu label="Opciones" acts={options.flat()} onact={act} />
 	</header>
 	<div class="wall">
 		<div class="thread"><div class="lines">

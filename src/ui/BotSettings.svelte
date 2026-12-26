@@ -12,7 +12,7 @@
 	import UserMinus from '@lucide/svelte/icons/user-minus';
 	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
-	import { areaOf, areas, deeds, nameLength, permits, type Bot } from '../desk/types';
+	import { areaOf, areas, deeds, doesLength, nameLength, permits, type Bot } from '../desk/types';
 	import { home } from '../shell/given.svelte';
 	import { heart } from '../shell/heart.svelte';
 	import { at } from '../shell/route.svelte';
@@ -20,8 +20,8 @@
 	import { shell } from './shell.svelte';
 	import VoicePick from './VoicePick.svelte';
 
-	// Lo que un bot es y puede. Su nombre, su aspecto y sus reglas son de botzcore, y al cambiarlos aquí cambian allí; a qué se dedica en el
-	// canal y sus permisos son de esta app.
+	// Lo que un bot es y puede. Su nombre, a qué se dedica, su aspecto y sus reglas son de botzcore, y al cambiarlos aquí cambian allí;
+	// su área y sus permisos son de esta app.
 	let { bot, first = 'perfil', onclose }: { bot?: Bot; /** Por dónde se abre. */ first?: string; onclose: () => void } = $props();
 
 	// Al cerrarse se sigue viendo el que estaba, y no un diálogo vacío, mientras se va.
@@ -83,8 +83,8 @@
 								<input class="settings-input" bind:value={name} maxlength={nameLength} autocomplete="off" spellcheck="false" aria-invalid={!!wrong} onchange={rename} />
 							</TextField>
 						{:else}<p class="quiet">{one.name} ya no está en botzcore, así que no puede contestar. Lo que hizo sigue aquí.</p>{/if}
-						<TextField label="A qué se dedica en tu canal">
-							<input class="settings-input" bind:value={member.does} maxlength="60" autocomplete="off" placeholder="Por ejemplo, escribe los guiones" />
+						<TextField label="A qué se dedica">
+							<textarea class="settings-input" bind:value={member.does} rows="2" maxlength={doesLength} placeholder="Por ejemplo, escribe los guiones"></textarea>
 						</TextField>
 						<TextField label="Área" group><Select bind:value={() => areaOf(member), (area) => (member.area = area)} options={[...areas]} label="Área" /></TextField>
 						<VoicePick bot={one} />

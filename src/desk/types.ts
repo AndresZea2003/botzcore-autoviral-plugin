@@ -136,20 +136,22 @@ export const areaOf = (bot: { area?: Area }): Area => bot.area ?? 'ideas';
 export const areaName = (area: Area) => areas.find((one) => one.value === area)!.label;
 export type Craft = 'guionista' | 'miniaturas' | 'animador' | 'productor' | 'publicador' | 'community' | 'marcas' | 'estratega' | 'analista';
 /**
- * Un bot de botzcore en el equipo de este canal: `id` es el suyo allí. Lo que es (su nombre, su cara, sus reglas) lo guarda botzcore; aquí, a
- * qué se dedica en el canal. `alone`, lo que hace sin pedir permiso; `never`, lo que no puede ni proponer, y `paused`, si está en pausa.
+ * Un bot de botzcore en el equipo de este canal: `id` es el suyo allí. Lo que es (su nombre, su cara, sus reglas,
+ * a qué se dedica) lo guarda botzcore: `does` es su descripción de allí, y `described`, cómo estaba la última vez que se miró. `alone`, lo que hace sin pedir permiso; `never`, lo que no puede ni proponer, y `paused`, si está en pausa.
  * `session` es la conversación que Autoviral tiene con él, `heard` y `seen`, cuándo se dijo lo último suyo que ya se atendió y lo último que la persona leyó.
  * `voice` es la voz con que habla en las llamadas, y `calls`, las últimas que hubo.
  */
-export type Member = { id: string; name: string; does: string; area?: Area; craft?: Craft; alone?: Deed[]; never?: Deed[]; paused?: boolean; voice?: string; session?: string; heard?: number; seen?: number; calls?: Called[]; /** Hasta cuándo se vació su chat: de lo que dejó antes a su hora ya no se enseña nada. */ emptied?: number; /** Lo que se paró en la agenda porque está en pausa, para seguirlo después. */ rested?: string[] };
+export type Member = { id: string; name: string; does: string; described?: string; area?: Area; craft?: Craft; alone?: Deed[]; never?: Deed[]; paused?: boolean; voice?: string; session?: string; heard?: number; seen?: number; calls?: Called[]; /** Hasta cuándo se vació su chat: de lo que dejó antes a su hora ya no se enseña nada. */ emptied?: number; /** Lo que se paró en la agenda porque está en pausa, para seguirlo después. */ rested?: string[] };
 /** Una llamada que hubo: cuándo acabó y cuánto duró. */
 export type Called = { id: string; at: number; seconds: number };
 /** Varios bots que hablan de algo a la vez, con la persona. `sessions` es la conversación que cada uno tiene para eso en botzcore. */
 export type Group = { id: string; name: string; bots: string[]; since: number; sessions: Record<string, string>; seen?: number; calls?: Called[] };
 /** Un miembro del equipo con lo que botzcore sabe de él. `here`, si sigue existiendo allí. */
-export type Bot = Omit<Member, 'session' | 'heard' | 'seen' | 'calls' | 'emptied' | 'rested'> & { look: Look; rules: string[]; here: boolean };
+export type Bot = Omit<Member, 'session' | 'heard' | 'seen' | 'calls' | 'emptied' | 'rested' | 'described'> & { look: Look; rules: string[]; here: boolean };
 /** Cuántas letras caben en el nombre de un bot: las mismas que en botzcore. */
 export const nameLength = 32;
+/** Y en su descripción. */
+export const doesLength = 600;
 /** Quien lleva algo: la persona (`yo`) o uno de sus bots, por su id. */
 export type Owner = string;
 

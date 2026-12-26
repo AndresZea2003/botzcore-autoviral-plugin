@@ -7,7 +7,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Copy from '@lucide/svelte/icons/copy';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
@@ -269,7 +269,7 @@
 		{#if able}<button type="button" class={['tool', { on: calling }]} aria-label={calling ? 'Volver a la llamada' : `Llamar a ${title}`} title={calling ? 'Volver a la llamada' : 'Llamar'} onclick={() => void call.start(room.id)}><Phone size={phone ? 20 : 17} strokeWidth={1.75} /></button>
 		<a class={['tool', { on: watching }]} href={at(`/equipo?con=${room.id}${watching ? '' : `&ver=${room.bots[0]}`}`)} aria-label={watching ? 'Cerrar la pantalla' : 'Ver su pantalla'} title={watching ? 'Cerrar la pantalla' : 'Ver su pantalla'}><AppWindow size={phone ? 20 : 17} strokeWidth={1.75} /></a>{/if}
 		<Options label="Opciones del chat" groups={optionsOf} {onact}>
-			{#snippet trigger()}<EllipsisVertical size={17} strokeWidth={1.75} />{/snippet}
+			{#snippet trigger()}<Ellipsis size={17} strokeWidth={1.75} />{/snippet}
 		</Options>
 		</div>
 	</header>
@@ -311,7 +311,7 @@
 											</div>
 										{/if}
 										<div class="acts">
-											<button type="button" class="tool" aria-haspopup="menu" aria-label="Opciones del mensaje" title="Opciones del mensaje" onclick={menuHere}><EllipsisVertical size={15} strokeWidth={2} /></button>
+											<button type="button" class="tool" aria-haspopup="menu" aria-label="Opciones del mensaje" title="Opciones del mensaje" onclick={menuHere}><Ellipsis size={15} strokeWidth={2} /></button>
 										</div>
 										{#if emoji}<button type="button" class="reacted" aria-label="Quitar {emoji}" title="Quitar" in:fly={{ y: 6, ...eased(220) }} onclick={() => desk.react(one.id, emoji)}>{emoji}</button>{/if}
 									</div>
@@ -325,7 +325,7 @@
 				{/each}
 				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face who={now.bot} size={15} />{desk.nameOf(now.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
 				{:else if now}<p class="day typing" role="status"><Face who={now.bot} size={20} live />{room.name ? `${desk.nameOf(now.bot)}: ` : ''}{now.words}…</p>{/if}
-				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}<Button size="small" label="Abrir en botzcore" onclick={() => home()} />{/snippet}</Notice>{/if}
+				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}{#if desk.unanswered(room.id)}<Button size="small" look="bordered" label="Reintentar" onclick={() => void desk.retry(room.id)} />{/if}<Button size="small" label="Abrir en botzcore" onclick={() => home()} />{/snippet}</Notice>{/if}
 				{#if asks.length && !now && !trouble}<div class="quick">{#each asks as one (one)}<button type="button" class="chip" onclick={() => send(one)}>{one}</button>{/each}</div>{/if}
 			</div>
 		</div>
@@ -365,6 +365,10 @@
 	}
 	form {
 		position: relative;
+	}
+	/* Sobre el dibujo del fondo se lee mal. */
+	.lines :global(.notice) {
+		background-color: var(--color-card);
 	}
 	.auto {
 		display: flex;

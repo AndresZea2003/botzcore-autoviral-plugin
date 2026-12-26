@@ -55,7 +55,7 @@ const unheard = 'Nota de voz';
 const loose = 'autoviral:pendiente';
 const draftKey = () => (places.at ? `${loose}:${places.at}` : loose);
 /** Hasta dónde se ha leído y atendido a un bot. */
-const heardIn = (one?: Member) => (one ? { session: one.session, heard: one.heard, seen: one.seen, calls: one.calls, emptied: one.emptied, rested: one.rested } : {});
+const heardIn = (one?: Member) => (one ? { session: one.session, heard: one.heard, seen: one.seen, calls: one.calls, emptied: one.emptied, rested: one.rested, described: one.described } : {});
 
 class Desk {
 	data = $state<Data>(blank());
@@ -247,7 +247,7 @@ class Desk {
 	// El equipo: bots de botzcore, con lo que cada uno lleva en este canal.
 	readonly bots = $derived(this.data.team.map((one): Bot => {
 		const core = heart.bot(one.id);
-		const { session: _, heard: __, seen: ___, calls: ____, emptied: _____, rested: ______, ...rest } = one;
+		const { session: _, heard: __, seen: ___, calls: ____, emptied: _____, rested: ______, described: _______, ...rest } = one;
 		return { ...rest, name: core?.name ?? one.name, look: lookOf({ id: one.id, look: core?.look ?? null }), rules: linesOf(core?.rules ?? '').filter((it) => !it.startsWith(ruleMark)), here: heart.link !== 'open' || !!core };
 	}));
 	member = (id: string): Member | undefined => this.data.team.find((one) => one.id === id);
@@ -269,11 +269,11 @@ class Desk {
 		this.join(id, what);
 		return id;
 	}
-	/** Mete en el equipo un bot que ya existe. Sus reglas y su cara no se tocan. */
-	join(id: string, what: Pick<Bot, 'name' | 'does' | 'area' | 'craft'>) {
+	/** Mete en el equipo un bot que ya existe. Sus reglas y su cara no se tocan. `described`, la descripción que ya tenía. */
+	join(id: string, what: Pick<Bot, 'name' | 'does' | 'area' | 'craft'>, described?: string) {
 		if (this.member(id)) return;
 		const trade = craftOf(what);
-		this.data.team.push({ id, name: what.name, does: what.does, area: what.area, ...(what.craft && { craft: what.craft }), alone: [...(trade?.alone ?? [])], never: [...(trade?.never ?? [])] });
+		this.data.team.push({ id, name: what.name, does: what.does, ...(described !== undefined && { described }), area: what.area, ...(what.craft && { craft: what.craft }), alone: [...(trade?.alone ?? [])], never: [...(trade?.never ?? [])] });
 		this.data.past = this.data.past.filter((one) => one.id !== id);
 	}
 	/** Lo saca del equipo: en botzcore sigue igual. Sus piezas pasan a la persona, y lo que proponía se retira. */
@@ -920,29 +920,47 @@ class Desk {
 			if (talk && this.#waits(bot, id, talk)) await heart.stop(bot, talk.session).catch((error: Error) => (this.troubles[id] = error.message));
 		}
 	}
-	/** Vacía una conversación: la siguiente empieza de nuevo, y botzcore guarda esta en su papelera. */
-	async leave(id: string) {
+	/** Si a lo último que se le dijo no contestó, y se le puede pedir que lo haga. En un grupo no: los demás ya siguieron. */
+	unanswered = (id: string): boolean => {
+		const talk = this.group(id) ? undefined : this.talkOf(id);
+		return !!talk?.why && talk.spoken.at(-1)?.by === 'person';
+	};
+	/** Que conteste a lo último que se le dijo. */
+	async retry(id: string) {
+		const talk = this.talkOf(id);
+		if (!talk || !this.unanswered(id)) return;
+		this.troubles[id] = undefined;
+		this.#sent[`${id}/${id}`] = talk.ended;
+		try {
+			await heart.retry(id, talk.session);
+		} catch (error) {
+			delete this.#sent[`${id}/${id}`];
+			this.troubles[id] = (error as Error).message;
+		}
+	}
+	/** Vacía una conversación: sigue siendo la misma, desde cero, y botzcore guarda lo dicho en su papelera. Con `ends`, la quita. */
+	async leave(id: string, ends = false) {
 		const group = this.group(id);
 		if (this.#rounds[id]) this.#rounds[id]++;
 		for (const bot of group?.bots ?? [id]) {
 			const session = this.talkOf(bot, id)?.session;
 			if (session) {
 				await this.planner?.rescue(bot, session);
-				await heart.end(bot, session);
+				await (ends ? heart.end(bot, session) : heart.clear(bot, session));
 			}
 			delete this.#sent[`${id}/${bot}`];
 		}
-		if (group) Object.assign(group, { sessions: {}, seen: undefined, calls: undefined });
+		if (group) Object.assign(group, { seen: undefined, calls: undefined });
 		const one = this.member(id);
 		if (one) {
-			one.session = one.seen = one.calls = undefined;
+			one.seen = one.calls = undefined;
 			one.emptied = Date.now();
 		}
 		this.troubles[id] = undefined;
 	}
 	/** Quita un grupo, con lo que se habló en él. */
 	async disband(id: string) {
-		await this.leave(id);
+		await this.leave(id, true);
 		this.last = undefined;
 		this.data.groups = this.data.groups.filter((one) => one.id !== id);
 	}

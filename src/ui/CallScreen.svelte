@@ -93,7 +93,7 @@
 				{/each}
 			</div>
 			<h2>{titleOf(room)}</h2>
-			<p class="time">{#if live}<Clock since={call.since} />{:else if !call.room}{call.ended?.seconds ? clock(call.ended.seconds) : 'Sin contestar'}{:else}{bots.length > 1 ? 'Llamada de grupo' : bots[0]?.does}{/if}</p>
+			<p class="time cut">{#if live}<Clock since={call.since} />{:else if !call.room}{call.ended?.seconds ? clock(call.ended.seconds) : 'Sin contestar'}{:else}{bots.length > 1 ? 'Llamada de grupo' : bots[0]?.does}{/if}</p>
 			<p class="state" role="status">{telling}</p>
 		</div>
 

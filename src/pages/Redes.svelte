@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { ago, Button, Select } from '@botzcore/ui';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
+	import { ActionMenu, ago, Button, Select } from '@botzcore/ui';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Send from '@lucide/svelte/icons/send';
@@ -12,7 +11,6 @@
 	import Face from '../ui/Face.svelte';
 	import Head from '../ui/Head.svelte';
 	import NetMark from '../ui/NetMark.svelte';
-	import Options from '../ui/Options.svelte';
 	import { asks } from '../ui/sending';
 	import { shell } from '../ui/shell.svelte';
 
@@ -57,7 +55,7 @@
 					</div>
 					{#if login?.state === 'in'}
 						<span class="way"><Select value={login.way} options={ways.map((one) => ({ value: one.value, label: one.label }))} label="Hasta dónde llega un bot en {net}" onchange={(to) => nets.way(net, to as Way)} /></span>
-						<Options label="Opciones de {net}" groups={options} onact={(value) => void act(value, net)}>{#snippet trigger()}<EllipsisVertical size={16} strokeWidth={1.75} />{/snippet}</Options>
+						<ActionMenu label="Opciones de {net}" acts={options.flat()} onact={(value) => void act(value, net)} />
 					{:else}
 						<Button size="small" look={login ? 'primary' : 'bordered'} label={login ? 'Volver a entrar' : 'Entrar'} aria-label="{login ? 'Volver a entrar' : 'Entrar'} en {net}" disabled={errands.busy || !!errands.elsewhere} onclick={() => (shell.joining = net)} />
 					{/if}

@@ -1,13 +1,11 @@
 <script lang="ts">
-	import { Button } from '@botzcore/ui';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
+	import { ActionMenu, Button, Meter } from '@botzcore/ui';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
 	import { desk } from '../desk/desk.svelte';
 	import { brief, count, due, plural } from '../desk/said';
 	import Face from './Face.svelte';
-	import Options from './Options.svelte';
 	import { shell } from './shell.svelte';
 	import Tick from './Tick.svelte';
 	import { goto } from '../shell/route.svelte';
@@ -39,9 +37,9 @@
 			<header>
 				<Face who={goal.bot} size={32} />
 				<h2 class="part-title" id="meta">{count(goal.follows)} seguidores nuevos</h2>
-				<Options label="Opciones del plan" groups={[[{ value: 'hablar', label: `Hablar con ${desk.nameOf(goal.bot)}`, icon: MessageCircle }, { value: 'otro', label: 'Pedir otro plan', icon: TrendingUp }], [{ value: 'quitar', label: 'Quitar el plan', icon: Trash, danger: true }]]} onact={act}>{#snippet trigger()}<EllipsisVertical size={17} strokeWidth={1.75} />{/snippet}</Options>
+				<ActionMenu label="Opciones del plan" acts={[{ value: 'hablar', label: `Hablar con ${desk.nameOf(goal.bot)}`, icon: MessageCircle }, { value: 'otro', label: 'Pedir otro plan', icon: TrendingUp }, { value: 'quitar', label: 'Quitar el plan', icon: Trash, danger: true }]} onact={act} />
 			</header>
-			<div class="bar" role="progressbar" aria-label="Seguidores ganados" aria-valuenow={Math.round(part * 100)} aria-valuemin="0" aria-valuemax="100"><span style:width="{part * 100}%"></span></div>
+			<Meter value={part} label="Seguidores ganados" toned={false} />
 			<p class="figures"><strong>{brief(goal.won)}</strong><span class="quiet">{goal.left ? `quedan ${plural(goal.left, 'día', 'días')}` : 'se acabó el plazo'}</span></p>
 		</div>
 		<ul>
@@ -89,20 +87,6 @@
 		& h2 {
 			flex: 1;
 			min-width: 0;
-		}
-	}
-	.bar {
-		height: 0.5rem;
-		overflow: hidden;
-		border-radius: 1rem;
-		background-color: color-mix(in oklab, var(--color-ink) 10%, transparent);
-
-		& span {
-			display: block;
-			height: 100%;
-			border-radius: inherit;
-			background-color: var(--accent, var(--color-ink));
-			transition: width 500ms var(--ease-fluid);
 		}
 	}
 	li {

@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { type Act, ActionMenu } from '@botzcore/ui';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
 	import Team from '@lucide/svelte/icons/bot-message-square';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { desk } from '../desk/desk.svelte';
@@ -9,7 +9,6 @@
 	import { stages, type Piece, type Stage } from '../desk/types';
 		import Face from './Face.svelte';
 	import NetMark from './NetMark.svelte';
-	import Options, { type Option } from './Options.svelte';
 	import { shell } from './shell.svelte';
 	import Thumb from './Thumb.svelte';
 	import { at } from '../shell/route.svelte';
@@ -23,7 +22,7 @@
 		: piece.stage === 'lista' ? 'Sin fecha'
 		: piece.stage === 'grabacion' ? `${shots} de ${piece.script.length} tomas` : ''
 	);
-	const groups = $derived<Option[][]>([
+	const groups = $derived<Act[][]>([
 		[{ value: 'programar', label: coming.length ? 'Cambiar cuándo sale' : 'Programar', icon: CalendarPlus }, { value: 'equipo', label: 'Comentar con un bot', icon: Team }],
 		stages.filter((one) => one.value !== piece.stage).map((one) => ({ value: one.value, label: `Pasar a ${one.label}`, icon: ArrowRight })),
 		[{ value: 'fuera', label: 'Eliminar', icon: Trash, danger: true }]
@@ -48,7 +47,7 @@
 		<Face who={piece.owner} size={20} />
 		<span class="marks">{#each piece.versions as one (one.net)}<NetMark net={one.net} size={16} />{/each}</span>
 		{#if piece.due && !coming.length}<span class={['quiet figures when', { late: daysTo(piece.due) < 0 }]}>{due(piece.due)}</span>{/if}
-		<Options label="Opciones de «{piece.title}»" {groups} onact={act}>{#snippet trigger()}<EllipsisVertical size={15} strokeWidth={1.75} />{/snippet}</Options>
+		<ActionMenu label="Opciones de «{piece.title}»" acts={groups.flat()} onact={act} />
 	</footer>
 </article>
 

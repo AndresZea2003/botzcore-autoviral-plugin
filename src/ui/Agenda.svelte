@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { Button, Select } from '@botzcore/ui';
+	import { type Act, ActionMenu, Button, Disclosure, Select } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
 	import Flame from '@lucide/svelte/icons/flame';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -14,7 +13,6 @@
 	import type { Task } from '../desk/types';
 	import Progress from './Progress.svelte';
 	import Tick from './Tick.svelte';
-	import Options, { type Option } from './Options.svelte';
 	import { shell } from './shell.svelte';
 
 	// Tus tareas, lo primero de Hoy: una sola lista que se lee de arriba abajo, con lo más urgente primero, y después lo de hoy y lo que
@@ -55,7 +53,7 @@
 		day = iso(new Date());
 	}
 
-	const optionsOf = (task: Task): Option[][] => [
+	const optionsOf = (task: Task): Act[][] => [
 		[{ value: 'prisa', label: task.urgent ? 'Quitar de lo urgente' : 'Marcar como urgente', icon: Flame }],
 		[
 			...(daysTo(task.due) !== 0 ? [{ value: '0', label: 'Pasar a hoy', icon: CalendarCheck }] : []),
@@ -103,7 +101,7 @@
 								<button type="button" class="lead-to undo" onclick={() => finish(task, false)}>Deshacer</button>
 							{:else}
 								<span class={['when', { late: daysTo(task.due) < 0 }]}>{due(task.due)}</span>
-								<Options label="Opciones de «{task.text}»" groups={optionsOf(task)} onact={(what) => act(task, what)}>{#snippet trigger()}<EllipsisVertical size={16} strokeWidth={1.75} />{/snippet}</Options>
+								<ActionMenu label="Opciones de «{task.text}»" acts={optionsOf(task).flat()} onact={(what) => act(task, what)} />
 							{/if}
 						</div>
 					</li>
@@ -113,10 +111,9 @@
 		</div>
 	{:else}<p class="quiet empty">No te queda ninguna tarea.</p>{/each}
 	{#if did.length}
-		<details>
-			<summary>Hechas hoy <span class="figures">{did.length}</span></summary>
+		<div class="did-today"><Disclosure label="Hechas hoy" aside={String(did.length)}>
 			<ul>{#each did as task (task.id)}<li class="did"><Tick checked onchange={() => finish(task, false)}>{task.text}</Tick></li>{/each}</ul>
-		</details>
+		</Disclosure></div>
 	{/if}
 </section>
 
@@ -266,29 +263,13 @@
 		padding: 2rem var(--side) 1.5rem;
 		text-align: center;
 	}
-	details {
-		margin-top: 0.5rem;
-		border-top: 1px solid var(--color-line);
+	.did-today {
+		padding: 0.75rem var(--side) 0.5rem;
 
 		& ul {
 			display: grid;
 			gap: 0.625rem;
-			padding: 0.25rem var(--side) 0.75rem;
-		}
-	}
-	summary {
-		padding: 0.75rem var(--side) 0.375rem;
-		color: var(--color-muted);
-		font-size: 0.8125rem;
-		font-weight: 600;
-		cursor: pointer;
-
-		&:hover {
-			color: var(--color-ink);
-		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ink);
-			outline-offset: -2px;
+			padding-top: 0.25rem;
 		}
 	}
 	/* Sin sitio para las columnas: la fecha baja al renglón de abajo. */

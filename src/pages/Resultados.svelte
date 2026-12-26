@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Blank, Button, Select } from '@botzcore/ui';
+	import { Blank, Button, Columns, Select } from '@botzcore/ui';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import Repeat from '@lucide/svelte/icons/repeat-2';
@@ -128,15 +128,12 @@
 						<div><h2 class="part-title" id="horas">A qué hora te ven más</h2>{#if top?.many === 1}<p class="quiet">Lo de las {at(top.hour)} fue una sola vez</p>{/if}</div>
 						<div class="pick"><Select bind:value={net} options={[{ value: 'todas', label: 'Todas' }, ...used.map((one) => ({ value: one.value, label: one.value }))]} label="Red" /></div>
 					</header>
-					<ol class="hours">
-						{#each hours as one (one.hour)}
-							<li title="{at(one.hour)}: {count(Math.round(one.views))} vistas, en {plural(one.many, 'publicación', 'publicaciones')}">
-								<span class="figures">{brief(one.views)}</span>
-								<span class={['column', { up: one === top }]} style:height="{Math.max(2, (one.views / (top?.views || 1)) * 100)}%"></span>
-								<span class="quiet figures">{oclock(one.hour)}</span>
-							</li>
-						{/each}
-					</ol>
+					<div class="hours"><Columns
+						label="Vistas según la hora a la que publicas{top ? `: lo mejor, a las ${at(top.hour)}` : ''}"
+						series={[{ id: 'mejor', name: 'La mejor hora', color: 'var(--accent)' }, { id: 'otras', name: 'Vistas', color: 'color-mix(in oklab, var(--color-ink) 45%, var(--color-card))' }]}
+						columns={hours.map((one) => ({ key: String(one.hour), label: oclock(one.hour), title: `${at(one.hour)}, ${plural(one.many, 'publicación', 'publicaciones')}`, values: { [one === top ? 'mejor' : 'otras']: Math.round(one.views) } }))}
+						said={brief}
+					/></div>
 				</section>
 				<section class="sheet part" aria-labelledby="redes">
 					<header><div><h2 class="part-title" id="redes">En cada red</h2></div></header>
@@ -280,39 +277,7 @@
 		}
 	}
 	.hours {
-		display: flex;
-		align-items: stretch;
-		justify-content: center;
-		gap: 0.75rem;
-		height: 12.5rem;
-		padding: 0 0.75rem 0.5rem;
-
-		& li {
-			display: flex;
-			flex: 0 1 3.5rem;
-			flex-direction: column;
-			align-items: center;
-			justify-content: flex-end;
-			gap: 0.375rem;
-			min-width: 0;
-			font-size: 0.75rem;
-			white-space: nowrap;
-		}
-		& li > span:not(.column) {
-			flex: none;
-		}
-	}
-	.column {
-		width: min(100%, 1.5rem);
-		min-height: 2px;
-		flex-shrink: 1;
-		border-radius: 4px 4px 0 0;
-		background-color: color-mix(in oklab, var(--color-ink) 45%, var(--color-card));
-		transition: height 280ms var(--ease-fluid);
-
-		&.up {
-			background-color: var(--accent);
-		}
+		padding: 0.5rem 1.25rem 1rem;
 	}
 	.wide {
 		overflow-x: auto;
@@ -369,9 +334,6 @@
 		.part > header {
 			flex-wrap: wrap;
 			gap: 0.625rem;
-		}
-		.hours {
-			gap: 0.5rem;
 		}
 		th,
 		td {

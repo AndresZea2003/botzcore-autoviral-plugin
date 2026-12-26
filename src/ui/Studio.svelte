@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { Button, Segments, Select } from '@botzcore/ui';
+	import { ActionMenu, Button, Segments, Select } from '@botzcore/ui';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
 	import Team from '@lucide/svelte/icons/bot-message-square';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { untrack } from 'svelte';
@@ -12,7 +11,6 @@
 	import AskBar from './AskBar.svelte';
 	import CoverEdit from './CoverEdit.svelte';
 	import NetMark from './NetMark.svelte';
-	import Options from './Options.svelte';
 	import PhoneView from './PhoneView.svelte';
 	import Scripting from './Scripting.svelte';
 	import Texts from './Texts.svelte';
@@ -55,7 +53,7 @@
 		<div class="does">
 			<span class="stage"><Select value={piece.stage} options={stages.map(({ value, label }) => ({ value, label }))} label="Etapa" onchange={(to) => desk.move(piece.id, to as Stage)} /></span>
 			<Button look="primary" icon={CalendarPlus} label={coming.length ? moment(coming[0].at) : 'Programar'} title={coming.length ? 'Cambiar cuándo sale' : undefined} onclick={() => (shell.plan = { piece: piece.id })} />
-			<Options label="Opciones de la pieza" groups={options} onact={act}>{#snippet trigger()}<EllipsisVertical size={17} strokeWidth={1.75} />{/snippet}</Options>
+			<ActionMenu label="Opciones de la pieza" acts={options.flat()} onact={act} />
 		</div>
 	</header>
 	<div class="work">
