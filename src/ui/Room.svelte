@@ -3,6 +3,7 @@
 	import { eased } from '@botzcore/ui/look';
 	import AppWindow from '@lucide/svelte/icons/app-window';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -21,6 +22,7 @@
 	import { tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { fly } from 'svelte/transition';
+	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { craftOf } from '../desk/crafts';
 	import { shrink } from '../desk/media';
@@ -178,12 +180,13 @@
 	const enter = () => (now ? void desk.hush(room.id) : send());
 
 	const optionsOf = $derived<Option[][]>([
-		[room.name ? { value: 'editar', label: 'Editar grupo', icon: Pencil } : { value: 'ajustes', label: `Ajustes de ${title}`, icon: Settings }, ...(room.said.length ? [{ value: 'seleccionar', label: 'Seleccionar mensajes', icon: SquareCheck }] : [])],
+		[room.name ? { value: 'editar', label: 'Editar grupo', icon: Pencil } : { value: 'ajustes', label: `Ajustes de ${title}`, icon: Settings }, ...(!room.name && agenda.works && bot?.here ? [{ value: 'programar', label: 'Programarle una tarea', icon: CalendarClock }] : []), ...(room.said.length ? [{ value: 'seleccionar', label: 'Seleccionar mensajes', icon: SquareCheck }] : [])],
 		[...(room.said.length ? [{ value: 'quitar', label: 'Vaciar chat', icon: Trash, danger: true }] : []), ...(room.name ? [{ value: 'fuera', label: 'Eliminar grupo', icon: Trash, danger: true }] : [])]
 	]);
 	function onact(value: string) {
 		if (value === 'ajustes') void goto(`/bots?bot=${room.id}`);
 		if (value === 'editar') onedit?.();
+		if (value === 'programar') shell.job = { bot: room.id };
 		if (value === 'seleccionar') choose();
 		if (value === 'fuera') void desk.disband(room.id).then(() => (goto('/equipo?con='), shell.tell('Grupo eliminado. botzcore guarda lo hablado 30 días en su papelera')), (error: Error) => shell.tell(error.message));
 		if (value === 'quitar') void desk.leave(room.id).then(() => shell.tell('Chat vaciado. botzcore lo guarda 30 días en su papelera'), (error: Error) => shell.tell(error.message));
@@ -292,6 +295,7 @@
 										{#if room.name && one.by !== 'yo' && !nth}<p class="bot"><Face who={one.by} size={15} />{desk.nameOf(one.by)}</p>{/if}
 										{#if one.handed}<p class="auto"><FolderOpen size={13} strokeWidth={2} />Carpeta de recursos</p>{/if}
 										{#if one.auto}<p class="auto"><Workflow size={13} strokeWidth={2} />Automatización</p>{/if}
+										{#if one.task !== undefined}<p class="auto" title={one.task}><CalendarClock size={13} strokeWidth={2} /><span class="cut">{one.task || 'Tarea a su hora'}</span></p>{/if}
 										{#if one.about}<About about={one.about} />{/if}
 										{#if one.files}<Files {one} bot={one.by === 'yo' ? room.bots[0] : one.by} />{/if}
 										<div class="words" class:rich={one.by !== 'yo'}>{#if one.by === 'yo'}{one.files && (one.text === 'Mira esto.' || (one.note && one.text === 'Nota de voz')) ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
@@ -364,6 +368,7 @@
 	}
 	.auto {
 		display: flex;
+		max-width: 22rem;
 		align-items: center;
 		gap: 0.25rem;
 		font-size: 0.75rem;

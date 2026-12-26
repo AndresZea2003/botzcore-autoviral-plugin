@@ -12,15 +12,15 @@ const inside = new RegExp(`\\s*${fence}${around}[\\s\\S]*?(?:${fence}|$)`, 'g');
 const blocks = /```autoviral\s*\n([\s\S]*?)```/g;
 
 export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean; /** Dicho en una llamada. */ spoken?: boolean; /** Quiere ver cada idea en una imagen. */ pictured?: boolean; /** Lo manda Autoviral con archivos de la carpeta de recursos, y cuántas veces van seguidas. */ handed?: number; /** Una nota de voz, que va adjunta. */ note?: boolean; /** En un grupo, lo que la persona dijo de una vez a varios: el mismo para todos. */ turn?: string };
-const short = (id: string) => id.slice(0, 8);
-const stamp = (at: number) => {
+export const short = (id: string) => id.slice(0, 8);
+export const stamp = (at: number) => {
 	const day = new Date(at);
 	const pad = (one: number) => String(one).padStart(2, '0');
 	return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T${pad(day.getHours())}:${pad(day.getMinutes())}`;
 };
 
 /** Los formatos en que un bot puede dejar algo, con el permiso que piden. */
-const shapes: [Deed, string][] = [
+export const shapes: [Deed, string][] = [
 	['guion', '{"hace":"guion","pieza":"id","gancho":"primera frase","guion":[{"dice":"lo que se dice","ve":"lo que se ve"}]}'],
 	['guion', `{"hace":"textos","pieza":"id","textos":[{"red":"${nets.map((one) => one.value).join('|')}","titulo":"solo YouTube","texto":"…","etiquetas":["sin","almohadilla"]}]}`],
 	['portada', `{"hace":"portada","pieza":"id","portadas":[{"texto":"pocas palabras\\nen renglones","tinta":"${Object.keys(inks).join('|')}","dibujo":"${motifs.join('|')}","letra":"arriba|abajo|cerca"}]} (tres distintas)`],
@@ -47,11 +47,35 @@ function folder(data: Pick<Data, 'assets'>, bot?: string): string[] {
 	];
 }
 
+/** La marca del canal, en líneas. */
+export function brandOf(kit: Data['kit']): string[] {
+	const list = (all: string[], most = 6) => all.slice(0, most).map((one) => cut(one, 160)).join(' / ');
+	return [
+		kit.promise && `Promete: ${cut(kit.promise, 240)}`, kit.audience && `Le habla a: ${cut(kit.audience, 240)}`, kit.voice.length && `Suena así: ${list(kit.voice)}`, kit.avoid.length && `Nunca dice: ${list(kit.avoid)}`,
+		kit.closings.length && `Se despide: ${list(kit.closings, 3)}`, kit.series.length && `Series: ${list(kit.series.map((one) => one.name))}`, kit.tags.length && `Etiquetas: ${list(kit.tags.map((one) => one.tags.join(' ')), 3)}`
+	].filter((one): one is string => !!one);
+}
+/** Lo que se está haciendo y cuándo sale. */
+export function boardOf(data: Pick<Data, 'pieces' | 'posts'>, most = 20): string[] {
+	const making = data.pieces.filter((one) => !one.out).slice(0, most);
+	return making.length ? ['Tablero (id, etapa, título, redes, sale):', ...making.map((one) => {
+		const next = data.posts.filter((it) => it.piece === one.id && !it.done).sort((a, b) => a.at - b.at)[0];
+		return `${short(one.id)} ${one.stage} «${cut(one.title, 70)}» ${one.versions.map((it) => it.net).join('+') || '-'} ${next ? stamp(next.at) : 'sin fecha'}`;
+	})] : [];
+}
+/** Cómo le fue a lo último que salió. */
+export function resultsOf(data: Pick<Data, 'pieces' | 'posts'>, most = 10): string[] {
+	const results = data.pieces.filter((one) => one.out).flatMap((one) => {
+		const all = data.posts.filter((it) => it.piece === one.id && it.stats);
+		return all.length ? [{ one, views: all.reduce((sum, it) => sum + it.stats!.views, 0), follows: all.reduce((sum, it) => sum + it.stats!.follows, 0), at: Math.max(...all.map((it) => it.at)) }] : [];
+	}).sort((a, b) => b.at - a.at).slice(0, most);
+	return results.length ? ['Publicado, con las cifras que anotó la persona:', ...results.map(({ one, views, follows, at }) => `${short(one.id)} «${cut(one.title, 60)}» ${stamp(at)} ${views} vistas, ${follows} seguidores`)] : ['Todavía no hay cifras de lo publicado: no te las inventes.'];
+}
+
 /** Lo que se le manda a un bot: lo que dice la persona y, aparte, cómo está el canal. */
 export function compose(text: string, data: Data, bot: Pick<Bot, 'does'> & { id?: string }, can: (deed: Deed) => Permit, mark: Mark = {}, more: string[] = []): string {
 	const now = Date.now();
 	const { kit } = data;
-	const list = (all: string[], most = 6) => all.slice(0, most).map((one) => cut(one, 160)).join(' / ');
 	const lines: string[] = [JSON.stringify(mark), 'Esto lo añade Autoviral, el estudio de contenido de esta persona; ella no lo ve. Contesta a lo de arriba con naturalidad y en corto, sin mencionar este bloque ni los ids.'];
 	lines.push(`Ahora: ${stamp(now)}. Canal: ${data.name || 'sin nombre'}.${bot.does ? ` Aquí te dedicas a esto: ${bot.does}.` : ''}`);
 	const may = shapes.filter(([deed]) => can(deed) !== 'no').map(([, shape]) => shape);
@@ -64,11 +88,8 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'> & { id?
 	lines.push(...more);
 	lines.push(...folder(data, bot.id));
 	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
-	const brand = [
-		kit.promise && `Promete: ${cut(kit.promise, 240)}`, kit.audience && `Le habla a: ${cut(kit.audience, 240)}`, kit.voice.length && `Suena así: ${list(kit.voice)}`, kit.avoid.length && `Nunca dice: ${list(kit.avoid)}`,
-		kit.closings.length && `Se despide: ${list(kit.closings, 3)}`, kit.series.length && `Series: ${list(kit.series.map((one) => one.name))}`, kit.tags.length && `Etiquetas: ${list(kit.tags.map((one) => one.tags.join(' ')), 3)}`
-	].filter(Boolean);
-	if (brand.length) lines.push('Marca:', ...(brand as string[]));
+	const brand = brandOf(kit);
+	if (brand.length) lines.push('Marca:', ...brand);
 
 	const idea = mark.about?.kind === 'idea' ? data.ideas.find((one) => one.id === mark.about!.id) : undefined;
 	if (idea) lines.push(`Idea de la que se habla: ${short(idea.id)} «${idea.title}».${idea.why ? ` ${cut(idea.why, 300)}` : ''}${idea.hook ? ` Empezaría: ${cut(idea.hook, 160)}` : ''}`);
@@ -85,20 +106,7 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'> & { id?
 		lines.push(`Portada: «${piece.cover.words.replace(/\n/g, ' ')}», tinta ${piece.cover.ink}, dibujo ${piece.cover.motif}.`);
 		if (piece.note) lines.push(`Nota: ${cut(piece.note, 200)}`);
 	}
-	const making = data.pieces.filter((one) => !one.out).slice(0, 20);
-	if (making.length) {
-		lines.push('Tablero (id, etapa, título, redes, sale):');
-		for (const one of making) {
-			const next = data.posts.filter((it) => it.piece === one.id && !it.done).sort((a, b) => a.at - b.at)[0];
-			lines.push(`${short(one.id)} ${one.stage} «${cut(one.title, 70)}» ${one.versions.map((it) => it.net).join('+') || '-'} ${next ? stamp(next.at) : 'sin fecha'}`);
-		}
-	}
-	const results = data.pieces.filter((one) => one.out).flatMap((one) => {
-		const all = data.posts.filter((it) => it.piece === one.id && it.stats);
-		return all.length ? [{ one, views: all.reduce((sum, it) => sum + it.stats!.views, 0), follows: all.reduce((sum, it) => sum + it.stats!.follows, 0), at: Math.max(...all.map((it) => it.at)) }] : [];
-	}).sort((a, b) => b.at - a.at).slice(0, 10);
-	if (results.length) lines.push('Publicado, con las cifras que anotó la persona:', ...results.map(({ one, views, follows, at }) => `${short(one.id)} «${cut(one.title, 60)}» ${stamp(at)} ${views} vistas, ${follows} seguidores`));
-	else lines.push('Todavía no hay cifras de lo publicado: no te las inventes.');
+	lines.push(...boardOf(data), ...resultsOf(data));
 	const waiting = data.comments.filter((one) => !one.done || one.id === mark.about?.id).sort((a, b) => Number(b.id === mark.about?.id) - Number(a.id === mark.about?.id)).slice(0, 8);
 	if (waiting.length) lines.push('Comentarios por atender (id, red, quién):', ...waiting.map((one) => `${short(one.id)} ${one.net} ${one.who}: ${cut(one.text.replace(/\s+/g, ' '), 200)}`));
 	const tasks = data.tasks.filter((one) => !one.done && daysTo(one.due) < 8).slice(0, 8);

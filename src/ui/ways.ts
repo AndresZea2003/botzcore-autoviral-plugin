@@ -14,6 +14,7 @@ import Tv from '@lucide/svelte/icons/tv';
 import Workflow from '@lucide/svelte/icons/workflow';
 import type { desk as Desk } from '../desk/desk.svelte';
 import { errands } from '../desk/errands.svelte';
+import { agenda } from '../desk/agenda.svelte';
 import { nets } from '../desk/nets.svelte';
 
 // Las pantallas y cómo se agrupan: hacer, publicar y lo que es del canal. Las leen el lateral, la barra del teléfono y las cabeceras.
@@ -43,7 +44,7 @@ export const groups = (desk: typeof Desk): { name: string; ways: Way[] }[] => [
 			{ href: '/marca', name: 'Tu marca', icon: Fingerprint, many: 0 },
 			{ href: '/redes', name: 'Tus redes', icon: Plug, many: nets.lost.length, badge: true },
 			{ href: '/recursos', name: 'Recursos', icon: FolderOpen, many: desk.data.assets.length },
-			{ href: '/automatizaciones', name: 'Automatizaciones', icon: Workflow, many: desk.data.recipes.filter((one) => one.on).length },
+			{ href: '/automatizaciones', name: 'Automatizaciones', icon: Workflow, many: desk.data.recipes.filter((one) => one.on).length + agenda.jobs.filter((one) => one.state !== 'pausa').length },
 			{ href: '/equipo', name: 'Equipo', icon: Team, many: desk.rooms.filter((one) => one.unread).length, badge: true },
 			{ href: '/bots', name: 'Bots', icon: Bot, many: desk.bots.length }
 		]

@@ -17,7 +17,7 @@
 
 <div class={['place', { above: ['/comentarios', '/equipo'].includes(page.url.pathname) }]} role="status">
 	{#if shell.told && !desk.last}
-		<div class={['floating undo', { only: !shell.telling }]} transition:fly={{ y: 12, ...eased(220) }}><span>{shell.told}</span>{#if shell.telling}<Button size="small" label={shell.telling.label} href={at(shell.telling.href)} onclick={() => (shell.told = '')} />{/if}</div>
+		<div class={['floating undo', { only: !shell.telling }]} transition:fly={{ y: 12, ...eased(220) }}><span>{shell.told}</span>{#if shell.telling}{@const lead = shell.telling}<Button size="small" label={lead.label} href={'href' in lead ? at(lead.href) : undefined} onclick={() => ((shell.told = ''), 'act' in lead && lead.act())} />{/if}</div>
 	{/if}
 	{#if desk.last}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->

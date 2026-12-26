@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button, Modal, Select, TextField } from '@botzcore/ui';
 	import { untrack } from 'svelte';
+	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { upper } from '../desk/said';
 	import { actions, deeds, permits, triggers, type Action, type Permit, type Trigger } from '../desk/types';
@@ -11,6 +12,8 @@
 	let does = $state<Action>('programar');
 	let bot = $state('');
 	const editing = $derived(desk.recipe(shell.recipe?.id));
+	/** Que mañana no salga nada se mira a una hora: es una tarea de la agenda, salvo donde no la hay. */
+	const whens = $derived(triggers.filter((one) => one.value !== 'hueco' || agenda.works === false || editing?.when === 'hueco'));
 	const can = $derived(actions.filter((one) => (one.for as readonly Trigger[]).includes(when)));
 	const deed = $derived(actions.find((one) => one.value === does)!.deed);
 	$effect(() => {
@@ -41,7 +44,7 @@
 
 <Modal open={!!shell.recipe} title={editing ? 'Editar la automatización' : 'Nueva automatización'} width="30rem" onclose={shut}>
 	<form id="receta" class="form" onsubmit={done}>
-		<TextField label="Cuando…" group><Select value={when} options={triggers.map((one) => ({ value: one.value, label: upper(one.label) }))} label="Cuando" onchange={(to) => change(to as Trigger)} /></TextField>
+		<TextField label="Cuando…" group><Select value={when} options={whens.map((one) => ({ value: one.value, label: upper(one.label) }))} label="Cuando" onchange={(to) => change(to as Trigger)} /></TextField>
 		<TextField label="Quién" group><Select bind:value={bot} options={desk.bots.map((one) => ({ value: one.id, label: one.name }))} label="Quién lo hace" /></TextField>
 		<TextField label="Hace esto" group><Select value={does} options={can.map((one) => ({ value: one.value, label: upper(one.label) }))} label="Qué hace" onchange={(to) => (does = to as Action)} /></TextField>
 		{#if bot}

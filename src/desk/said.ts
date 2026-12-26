@@ -35,6 +35,11 @@ export function moment(at: number): string {
 	const day = days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : days === -1 ? 'Ayer' : dayNamed(at).replace(/^./, (first) => first.toUpperCase());
 	return `${day}, ${hour(at)}`;
 }
+const named = new Intl.DateTimeFormat('es-CO', { weekday: 'long' });
+/** Cada cuánto se hace algo: «Cada lunes, 9:00 a. m.». */
+export const often = (one: { rhythm: string; at: number; minutes?: number }): string =>
+	one.rhythm === 'once' ? moment(one.at) : one.rhythm === 'daily' ? `Cada día, ${hour(one.at)}` : one.rhythm === 'weekly' ? `Cada ${named.format(one.at)}, ${hour(one.at)}`
+	: (one.minutes ?? 60) % 60 ? `Cada ${one.minutes} minutos` : one.minutes === 60 ? 'Cada hora' : `Cada ${one.minutes! / 60} horas`;
 /** El día de algo que ya pasó. */
 export function dayOf(at: number): string {
 	const days = daysTo(at);

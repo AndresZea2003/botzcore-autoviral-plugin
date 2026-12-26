@@ -10,6 +10,7 @@
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import Smile from '@lucide/svelte/icons/smile';
 	import UserMinus from '@lucide/svelte/icons/user-minus';
+	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { areaOf, areas, deeds, nameLength, permits, type Bot } from '../desk/types';
 	import { home } from '../shell/given.svelte';
@@ -70,7 +71,7 @@
 	{/snippet}
 	{#snippet list(tab)}{@render tab('perfil')}{#if one?.here}{@render tab('aspecto')}{@render tab('reglas')}{/if}{@render tab('permisos')}{/snippet}
 	{#snippet footer()}
-		{#if one}<ConfirmButton icon={UserMinus} tone="danger" label="Sacar del equipo" asked="Seguirá en botzcore. ¿Sacarlo?" onconfirm={() => (shut(), desk.fire(one.id))} />{/if}
+		{#if one}<ConfirmButton icon={UserMinus} tone="danger" label="Sacar del equipo" asked={agenda.jobs.some((it) => it.bot === one.id && agenda.here(it)) ? 'Seguirá en botzcore, con sus tareas en pausa. ¿Sacarlo?' : 'Seguirá en botzcore. ¿Sacarlo?'} onconfirm={() => (shut(), desk.fire(one.id))} />{/if}
 	{/snippet}
 	{#snippet panes()}
 		{#if one && member}
@@ -104,7 +105,7 @@
 				</Tabs.Content>
 				<Tabs.Content value="reglas" class="settings-pane">
 					<p class="settings-description">Las que sigue {one.name} en todo botzcore, una por línea.</p>
-					<Rules rules={one.rules} onkeep={(rules) => soon(() => heart.rule(one.id, rules.join('\n')))} />
+					<Rules rules={one.rules} onkeep={(rules) => soon(() => desk.rule(one.id, rules))} />
 				</Tabs.Content>
 				<Tabs.Content value="permisos" class="settings-pane">
 					<p class="settings-description">Lo que {one.name} hace por su cuenta, y lo que te propone en «Hoy» para que lo apruebes.</p>

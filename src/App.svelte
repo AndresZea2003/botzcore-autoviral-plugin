@@ -5,6 +5,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { desk } from './desk/desk.svelte';
+	import { agenda } from './desk/agenda.svelte';
 	import { errands } from './desk/errands.svelte';
 	import './desk/shelf.svelte';
 	import { sweep } from './desk/files';
@@ -37,6 +38,7 @@
 	import ErrandForm from './ui/ErrandForm.svelte';
 	import AssetForm from './ui/AssetForm.svelte';
 	import IdeasForm from './ui/IdeasForm.svelte';
+	import JobForm from './ui/JobForm.svelte';
 	import Join from './ui/Join.svelte';
 	import Finder from './ui/Finder.svelte';
 	import IdeaForm from './ui/IdeaForm.svelte';
@@ -125,6 +127,9 @@
 		return () => (clearInterval(timer), clearTimeout(swept));
 	});
 
+	// Lo que los bots hacen a una hora, que lo lleva la agenda de botzcore.
+	onMount(() => agenda.begin());
+
 	// Un encargo en las redes: se suelta lo que quedó a medias, y se dice cuando espera a la persona o acaba, si no lo está viendo.
 	$effect(() => {
 		if (desk.phase === 'ready' && heart.link === 'open') untrack(() => errands.begin());
@@ -177,6 +182,7 @@
 			<IdeaForm />
 			<PlanForm />
 			<RecipeForm />
+			<JobForm />
 			<CommentForm />
 			<StatsForm />
 			<Consult />

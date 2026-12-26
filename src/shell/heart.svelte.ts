@@ -56,6 +56,10 @@ interface Engine {
 	readonly wholes: Record<string, string>;
 	put(bot: string, file: File, held: (bytes: number) => void): Promise<Attached>;
 	bring(bot: string, file: Attached, requested?: boolean): Promise<void>;
+	/** Lo programado de un bot, y lo que recuerda. No todas las versiones de botzcore lo dan. */
+	agenda?(bot: string, change: { kind: string }): Promise<{ said: unknown } | { refused: string }>;
+	onAgenda?(heard: (bot: string) => void): () => void;
+	mind?(bot: string, change: { kind: string }): Promise<{ said: unknown } | { refused: string }>;
 	/** Los plugins puestos, con la versión que da el enlace de cada uno; con `now`, preguntándoselo en este momento. */
 	plugins?(now?: boolean): Promise<Plugged>;
 	/** Pone uno por su enlace, apagado; y lo enciende. */
@@ -127,6 +131,8 @@ export function words(why: string): string {
 
 /** Cómo se llama en botzcore la conversación de Autoviral con un bot. */
 export const sessionName = 'Autoviral';
+/** La de lo que un bot hace a una hora. Aparte, porque al vaciar un chat botzcore borra lo que se programó en él. */
+export const plannedName = `${sessionName}: a su hora`;
 /** Y la de un grupo, que cada uno de los suyos tiene la suya. */
 export const groupName = (name: string) => `${sessionName}: ${name}`.slice(0, 60);
 const ours = (name: string | null) => !!name && (name === sessionName || name.startsWith(`${sessionName}: `));
@@ -313,8 +319,10 @@ class Heart {
 	}
 	bot = (id: string) => this.bots.find((one) => one.id === id);
 	/** La conversación de Autoviral con un bot: la que se dice o, si no está, la última que hay. */
-	talk = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined) ?? [...this.#talks.values()].filter((one) => one.bot === bot && one.name === sessionName).sort((a, b) => (a.session < b.session ? 1 : -1))[0];
+	talk = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined) ?? this.named(bot, sessionName);
 
+	/** La que lleva ese nombre: la última, si hay varias. */
+	named = (bot: string, name: string): Talk | undefined => [...this.#talks.values()].filter((one) => one.bot === bot && one.name === name).sort((a, b) => (a.session < b.session ? 1 : -1))[0];
 	/** La de un grupo, que se busca por la suya y por ninguna otra. */
 	talkIn = (bot: string, session?: string): Talk | undefined => (session ? this.#talks.get(key(bot, session)) : undefined);
 
@@ -351,7 +359,7 @@ class Heart {
 		if (had) return had;
 		const opening = (async () => {
 			for (let tries = 0; tries < 50 && !this.#listed.has(bot); tries++) await new Promise((done) => setTimeout(done, 100));
-			const there = name === sessionName ? this.talk(bot, session) : this.talkIn(bot, session);
+			const there = name === sessionName ? this.talk(bot, session) : name === plannedName ? this.named(bot, name) : this.talkIn(bot, session);
 			if (there) return there.session;
 			this.#begun = undefined;
 			await this.#do({ ask: 'session.begin', bot, name });
@@ -370,6 +378,27 @@ class Heart {
 	stop = (bot: string, session: string) => this.#do({ ask: 'chat.stop', bot, session });
 	/** La quita: botzcore la guarda treinta días en su papelera. */
 	end = (bot: string, session: string) => this.#do({ ask: 'session.remove', bot, session });
+
+	// La agenda de botzcore y lo que recuerda cada bot: quien las lleva es desk/agenda.svelte.ts.
+	get hasAgenda(): boolean {
+		return typeof this.#engine?.agenda === 'function';
+	}
+	get hasMind(): boolean {
+		return typeof this.#engine?.mind === 'function';
+	}
+	async #answer<T>(what: 'agenda' | 'mind', bot: string, change: { kind: string }): Promise<{ said: T } | { refused: string }> {
+		const engine = this.#engine;
+		if (engine?.link !== 'open') return { refused: 'away' };
+		return ((await engine[what]?.(bot, change)) ?? { refused: 'missing' }) as { said: T } | { refused: string };
+	}
+	agenda = <T>(bot: string, change: { kind: string; [more: string]: unknown }) => this.#answer<T>('agenda', bot, change);
+	mind = <T>(bot: string, change: { kind: string; [more: string]: unknown }) => this.#answer<T>('mind', bot, change);
+	/** Avisa cuando cambia la agenda de un bot, sea cual sea el motor que la lleve. Devuelve cómo dejar de oírla. */
+	onAgenda(heard: (bot: string) => void): () => void {
+		return $effect.root(() => {
+			$effect(() => this.#engine?.onAgenda?.(heard));
+		});
+	}
 
 	/** Pregunta con qué cuenta se entró. */
 	async who() {

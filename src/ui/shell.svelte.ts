@@ -11,6 +11,7 @@ import type { About, Area, Craft, Net, Stage } from '../desk/types';
 
 const kept = 'autoviral:lateral';
 
+type Lead = { label: string; href: string } | { label: string; act: () => void };
 class Shell {
 	/** Si el lateral cabe al lado de la pantalla, o va por encima. */
 	readonly roomy = new MediaQuery('(width >= 64rem)', true);
@@ -48,10 +49,10 @@ class Shell {
 
 	/** Algo que se dice un momento, sin nada que deshacer: «Copiado». */
 	told = $state('');
-	/** A dónde lleva lo que se dice, si lleva a algo. */
-	telling = $state.raw<{ href: string; label: string }>();
+	/** A dónde lleva lo que se dice, o qué hace, si algo. */
+	telling = $state.raw<Lead>();
 	#telling?: ReturnType<typeof setTimeout>;
-	tell(what: string, to?: { href: string; label: string }) {
+	tell(what: string, to?: Lead) {
 		desk.last = undefined;
 		this.told = what;
 		this.telling = to;
@@ -115,6 +116,8 @@ class Shell {
 	plan = $state.raw<{ piece?: string; day?: number }>();
 	/** Una automatización: la que se cambia, o una nueva. */
 	recipe = $state.raw<{ id?: string }>();
+	/** Una tarea a una hora: la que se cambia, o una nueva, con quién la hace. */
+	job = $state.raw<{ id?: string; bot?: string }>();
 	/** La red en la que se está entrando. */
 	joining = $state<Net>();
 	/** Un encargo para un bot dentro de una red: con qué empieza, y lo que con él queda publicado o contestado. */

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Bot from '@lucide/svelte/icons/bot';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Clapperboard from '@lucide/svelte/icons/clapperboard';
@@ -9,6 +10,7 @@
 	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
 	import Users from '@lucide/svelte/icons/users';
 	import Workflow from '@lucide/svelte/icons/workflow';
+	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { lens } from './lens';
 	import Options, { type Option } from './Options.svelte';
@@ -21,7 +23,7 @@
 	const path = $derived(page.url.pathname);
 	const under = $derived(['/marca', '/automatizaciones', '/bots'].includes(path));
 	/** Lo de la pantalla en que se está va primero. */
-	const near = $derived(({ '/ideas': ['idea', 'pieza'], '/calendario': ['programar'], '/automatizaciones': ['automatizacion'], '/bots': ['bot'], '/equipo': ['grupo', 'bot'], '/comentarios': ['comentario'] } as Record<string, string[]>)[path] ?? ['pieza', 'idea']);
+	const near = $derived(({ '/ideas': ['idea', 'pieza'], '/calendario': ['programar'], '/automatizaciones': ['tarea', 'automatizacion'], '/bots': ['bot'], '/equipo': ['grupo', 'bot'], '/comentarios': ['comentario'] } as Record<string, string[]>)[path] ?? ['pieza', 'idea']);
 	const makes = $derived.by<Option[][]>(() => {
 		const bots = desk.bots.length;
 		const all: Option[] = [
@@ -29,6 +31,7 @@
 			{ value: 'idea', label: 'Nueva idea', icon: Lightbulb },
 			{ value: 'programar', label: 'Programar una publicación', icon: CalendarPlus },
 			{ value: 'comentario', label: 'Traer un comentario', icon: MessageSquarePlus },
+			...(bots && agenda.works ? [{ value: 'tarea', label: 'Tarea para un bot', icon: CalendarClock }] : []),
 			...(bots ? [{ value: 'automatizacion', label: 'Nueva automatización', icon: Workflow }] : []),
 			{ value: 'bot', label: 'Nuevo bot', icon: Bot },
 			...(bots > 1 ? [{ value: 'grupo', label: 'Nuevo grupo', icon: Users }] : [])
@@ -39,6 +42,7 @@
 		if (what === 'pieza') shell.piece = {};
 		else if (what === 'idea') shell.idea = {};
 		else if (what === 'programar') shell.plan = {};
+		else if (what === 'tarea') shell.job = {};
 		else if (what === 'automatizacion') shell.recipe = {};
 		else if (what === 'comentario') shell.pasting = true;
 		else if (what === 'grupo') void goto('/equipo').then(() => (shell.making = 'grupo'));
