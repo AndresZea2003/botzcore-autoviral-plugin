@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Avatar, Button, defaultLook, lookOf, Modal, seedOf, Select, shapes, TextField, tints, type Look } from '@botzcore/ui';
+	import { Avatar, Button, defaultLook, type Look, lookOf, Modal, seedOf, Select, shapes, TextArea, TextField, TextInput, tints, ToolButton } from '@botzcore/ui';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Dices from '@lucide/svelte/icons/dices';
 	import { untrack } from 'svelte';
@@ -120,16 +120,12 @@
 			{/if}
 			<div class="stage">
 				<Avatar avatar={chosen ? lookOf(chosen) : look} size={104} seed={chosen ? seedOf(chosen.id) : seed} watch playful soft quiet />
-				{#if !chosen}<button type="button" class="tool" aria-label="Otro aspecto" title="Otro aspecto" onclick={another}><Dices size={16} strokeWidth={1.75} /></button>{/if}
+				{#if !chosen}<ToolButton label="Otro aspecto" icon={Dices} onclick={another} />{/if}
 			</div>
-			{#if !chosen}<TextField label="Nombre" problem={taken ? 'Ya hay un bot con ese nombre.' : undefined}>
-				<input class="settings-input" bind:this={field} bind:value={name} maxlength={nameLength} autocomplete="off" spellcheck="false" aria-invalid={taken} onfocus={() => field?.select()} />
-			</TextField>{/if}
+			{#if !chosen}<TextInput label="Nombre" problem={taken ? 'Ya hay un bot con ese nombre.' : undefined} bind:element={field} bind:value={name} maxlength={nameLength} autocomplete="off" spellcheck="false" aria-invalid={taken} onfocus={() => field?.select()} />{/if}
 			{#if !trade}
 				<TextField label="Área" group><Select bind:value={area} options={[...areas]} label="Área" /></TextField>
-				<TextField label="A qué se dedica">
-					<textarea class="settings-input" bind:value={does} rows="2" maxlength={doesLength} placeholder="Por ejemplo, prepara los directos"></textarea>
-				</TextField>
+				<TextArea label="A qué se dedica" bind:value={does} rows={2} maxlength={doesLength} placeholder="Por ejemplo, prepara los directos" />
 			{/if}
 			{#if trouble || heart.link !== 'open'}<p class="late" role="status" use:inview>{trouble || (heart.link === 'reaching' ? 'Buscando tus bots en botzcore…' : 'botzcore no contesta ahora.')}</p>{/if}
 		</form>
@@ -192,7 +188,7 @@
 		place-items: center;
 		height: 9rem;
 
-		& .tool {
+		& :global(.tool) {
 			position: absolute;
 			right: 0;
 			bottom: 0;

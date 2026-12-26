@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ago, Button } from '@botzcore/ui';
+	import { ago, Button, TextArea } from '@botzcore/ui';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import { desk } from '../desk/desk.svelte';
 	import { errands } from '../desk/errands.svelte';
@@ -64,7 +64,7 @@
 				<a class="comment" href={at(`/comentarios?con=${comment.id}`)}><span><NetMark net={comment.net} size={16} /><strong class="cut">{comment.who}</strong></span><span class="clamp2">{comment.text}</span></a>
 			{/if}
 			<label class="draft">
-				<textarea class="settings-input" rows="2" aria-label="Respuesta" bind:value={proposal.draft}></textarea>
+				<TextArea label="Respuesta" inline rows={2} bind:value={proposal.draft} />
 			</label>
 		{:else if proposal.does === 'guion'}
 			{#if piece && !inside}<p class="change"><button type="button" class="lead-to" onclick={() => shell.open(piece.id)}>{piece.title}</button><span class="quiet figures">{clock(proposal.script.reduce((sum, one) => sum + secondsOf(one), 0))}</span></p>{/if}
@@ -247,7 +247,7 @@
 		gap: 0.375rem;
 		margin-top: 0.625rem;
 
-		& textarea {
+		& :global(textarea) {
 			field-sizing: content;
 			resize: none;
 		}

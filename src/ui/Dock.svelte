@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ToolButton } from '@botzcore/ui';
 	import Settings from '@lucide/svelte/icons/settings';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -26,10 +27,10 @@
 	<div class="head">
 		<h2 inert={!shell.dock}>{given.name}</h2>
 		<span class="does" inert={!shell.dock}>
-			<button type="button" class="tool" aria-label="Buscar" title="Buscar (Ctrl K)" aria-keyshortcuts="Control+K" onclick={() => (leave(), (shell.searching = true))}><Search size={16} strokeWidth={1.75} /></button>
-			<button type="button" class="tool" aria-label="Nueva pieza" title="Nueva pieza" onclick={() => (leave(), (shell.piece = {}))}><Plus size={17} strokeWidth={1.75} /></button>
+			<ToolButton label="Buscar" icon={Search} title="Buscar (Ctrl K)" aria-keyshortcuts="Control+K" onclick={() => (leave(), (shell.searching = true))} />
+			<ToolButton label="Nueva pieza" icon={Plus} onclick={() => (leave(), (shell.piece = {}))} />
 		</span>
-		<button type="button" class="tool" aria-label={shell.dock ? 'Cerrar el lateral' : 'Abrir el lateral'} title={shell.dock ? 'Cerrar el lateral' : 'Abrir el lateral'} aria-expanded={shell.dock} aria-controls="lateral" onclick={() => (shell.dock = !shell.dock)}><PanelLeft size={16} strokeWidth={1.75} /></button>
+		<ToolButton label={shell.dock ? 'Cerrar el lateral' : 'Abrir el lateral'} icon={PanelLeft} aria-expanded={shell.dock} aria-controls="lateral" onclick={() => (shell.dock = !shell.dock)} />
 	</div>
 	<PlaceMenu look="side" tight={!shell.dock} onpick={leave} />
 	<nav aria-label="Secciones">

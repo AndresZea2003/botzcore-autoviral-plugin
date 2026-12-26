@@ -1,5 +1,6 @@
 import { lookOf, mentionPartsOf } from '@botzcore/ui';
 import { untrack } from 'svelte';
+import { choicesIn, pendingIn, saidIn, type Pending } from '../shell/asked';
 import { groupName, heart, plannedName, type Attached, type Said, type Talk } from '../shell/heart.svelte';
 import { kept } from '../shell/kept.svelte';
 import { merge } from '../shell/merge';
@@ -784,6 +785,7 @@ class Desk {
 	doingOf = (id: string, room = id): Doing | undefined => {
 		const talk = this.talkOf(id, room);
 		if (!this.#waits(id, room, talk)) return;
+		if (pendingIn(talk)) return { mood: 'waiting', words: 'Espera tu respuesta' };
 		return talk?.replying ? { mood: 'talking', words: 'Escribiendo' } : talk?.spoken.at(-1)?.by === 'person' && talk.replying !== undefined ? { mood: 'thinking', words: 'Pensando' } : { mood: 'searching', words: 'Leyendo tu mensaje' };
 	};
 	/** Quién está con ello ahora en una conversación, y qué hace. */
@@ -791,6 +793,13 @@ class Desk {
 		for (const bot of this.group(room)?.bots ?? [room]) {
 			const now = this.doingOf(bot, room);
 			if (now) return { ...now, bot };
+		}
+	};
+	/** Lo que alguien pregunta en una conversación a mitad de lo que hace: no sigue hasta que se le conteste. */
+	askedIn = (room: string): (Pending & { bot: string; session: string }) | undefined => {
+		for (const bot of this.group(room)?.bots ?? [room]) for (const talk of [this.talkOf(bot, room), bot === room ? this.plannedOf(bot) : undefined]) {
+			const open = pendingIn(talk);
+			if (open) return { ...open, bot, session: talk!.session };
 		}
 	};
 	/** Lo que hacen en la llamada los que están en ella. */
@@ -813,16 +822,17 @@ class Desk {
 				spoken = !!mark.spoken;
 				const line: Line = { ...base, id: mark.turn ?? it.id, by: 'yo', text: mark.note ? unheard : text, ...(mark.note && { note: true }), ...(mark.about && { about: mark.about }), ...(mark.auto && { auto: true }), ...(mark.handed && { handed: true }), ...(spoken && { spoken }) };
 				note = mark.note ? line : undefined;
-				return [line];
+				return [line, ...saidIn(talk!.trail?.[it.id], it.at).map((one): Line => ({ id: one.id, at: one.at, session: talk!.session, by: one.by === 'bot' ? id : 'yo', text: plainly(one.text), ...(one.choices && { choices: one.choices }), ...(spoken && { spoken }) }))];
 			}
 			if (note?.text === unheard) note.text = noted(it.text) ?? unheard;
 			if (silent(it.text)) return [];
 			const task = this.planner?.taskOf(it.id) ?? (planned ? '' : undefined);
 			const offers = this.data.proposals.filter((two) => two.id.startsWith(`${it.id}-`)).map((two) => two.id);
 			const screen = wantsScreen(it.text);
-			const text = plainly(it.text) || (screen ? 'Para seguir necesito mi pantalla.' : '');
+			const { text: whole, choices } = choicesIn(it.text);
+			const text = plainly(whole) || (screen ? 'Para seguir necesito mi pantalla.' : '');
 			if (passed(text) && !offers.length) return [];
-			return text || offers.length || it.pointed || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || 'Te dejé esto.', ...(task !== undefined && { task }), ...(screen && { screen }), ...(offers.length && { offers }), ...(it.pointed && { pointed: it.pointed }), ...(spoken && { spoken }) }] : [];
+			return text || offers.length || it.pointed || it.files?.length ? [{ ...base, id: it.id, by: id, text: text || 'Te dejé esto.', ...(choices && { choices }), ...(task !== undefined && { task }), ...(screen && { screen }), ...(offers.length && { offers }), ...(it.pointed && { pointed: it.pointed }), ...(spoken && { spoken }) }] : [];
 		});
 	}
 	#withCalls = (said: Line[], calls: Called[] = []): Line[] => (calls.length ? [...said, ...calls.map((one): Line => ({ id: one.id, at: one.at, by: 'yo', text: '', call: one.seconds }))].sort((a, b) => a.at - b.at) : said);
@@ -916,10 +926,20 @@ class Desk {
 	/** Lo que dejó a su hora desde la última vez que se habló: en esta conversación no lo tiene, y la persona puede estar contestándole a eso. */
 	#leftBy = (said: Line[]): string[] =>
 		said.slice(said.findLastIndex((one) => one.by === 'yo' && !one.call) + 1).filter((one) => one.task !== undefined).slice(-3).map((one) => `Hiciste a su hora la tarea ${one.task ? `«${one.task.slice(0, 160)}» ` : ''}y dejaste dicho: ${one.text.replace(/\s+/g, ' ').slice(0, 600)}`);
+	/** Le contesta a lo que preguntó en esa conversación. Si se pudo. */
+	async answer(id: string, text: string): Promise<boolean> {
+		const open = this.askedIn(id);
+		if (!open || !text.trim()) return false;
+		this.troubles[id] = undefined;
+		return heart.guide(open.bot, open.session, open, text.trim()).then(() => true, (error: Error) => ((this.troubles[id] = error.message), false));
+	}
 	/** Le dice algo a un bot, o a un grupo. Si se pudo decir. */
 	async ask(id: string, text: string, about?: About, more: Mark = {}, files: Attached[] = []): Promise<boolean> {
 		const words = text.trim() || (about ? `Mira esto: «${about.title}». ¿Cómo lo ves?` : more.note ? 'Te mandé una nota de voz.' : files.length ? 'Mira esto.' : '');
 		const mark = { ...(about && { about }), ...more };
+		// Mientras espera una respuesta no atiende otra cosa: esto es un pedido, no lo que preguntó.
+		const open = this.askedIn(id);
+		if (open) return (this.troubles[id] = `${this.nameOf(open.bot)} te preguntó algo y espera tu respuesta. Contéstale primero.`), false;
 		if (this.group(id)) return this.#round(id, words, mark, files);
 		const said = this.room(id)?.said ?? [];
 		return this.#tell(id, id, words, mark, files, [...this.#leftBy(said), ...this.#liked(said)]);
@@ -1089,6 +1109,7 @@ class Desk {
 	helping = $state.raw<{ piece: string; bot: string }>();
 	async help(id: string, bot: string, asked: string, note?: Attached) {
 		if (!this.piece(id) || this.helping) return;
+		if (this.askedIn(bot)) return void (await this.ask(bot, asked));
 		delete this.hints[id];
 		this.helping = { piece: id, bot };
 		if (!(await this.ask(bot, asked, undefined, { studio: id, ...(note && { note: true }) }, note && [note]))) this.helping = undefined;

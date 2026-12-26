@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, Select, TextField } from '@botzcore/ui';
+	import { Button, Modal, Select, TextField, TextInput } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { nets, stages, type Net, type Stage } from '../desk/types';
@@ -44,9 +44,7 @@
 
 <Modal open={!!shell.piece} title="Nueva pieza" width="28rem" onclose={shut} initialFocusEl={() => field ?? null}>
 	<form id="pieza" class="form" onsubmit={done} novalidate>
-		<TextField label="De qué va" problem={tried && !title.trim() ? 'Dilo en una frase.' : undefined}>
-			<input class="settings-input" bind:this={field} bind:value={title} maxlength="120" autocomplete="off" placeholder="Pan de ayer, tostada de hoy" />
-		</TextField>
+		<TextInput label="De qué va" problem={tried && !title.trim() ? 'Dilo en una frase.' : undefined} bind:element={field} bind:value={title} maxlength={120} autocomplete="off" placeholder="Pan de ayer, tostada de hoy" />
 		<TextField label="Dónde saldrá" group>
 			<div class="nets">
 				{#each nets as { value } (value)}<button type="button" class="toggle" aria-pressed={where.includes(value)} onclick={() => toggle(value)}><NetMark net={value} size={22} />{value}</button>{/each}

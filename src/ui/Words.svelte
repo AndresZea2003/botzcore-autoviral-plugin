@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ToolButton } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
@@ -18,10 +19,10 @@
 
 <ul>
 	{#each all as one, at (one)}
-		<li transition:slide={eased(200)}><input value={one} aria-label="{label} {at + 1}" autocomplete="off" onchange={(event) => change(at, event.currentTarget.value)} /><button type="button" class="tool" aria-label="Quitar «{one}»" title="Quitar" onclick={() => change(at, '')}><X size={15} strokeWidth={1.75} /></button></li>
+		<li transition:slide={eased(200)}><input value={one} aria-label="{label} {at + 1}" autocomplete="off" onchange={(event) => change(at, event.currentTarget.value)} /><ToolButton label="Quitar «{one}»" icon={X} title="Quitar" onclick={() => change(at, '')} /></li>
 	{/each}
 </ul>
-<form onsubmit={add}><Plus size={16} strokeWidth={1.75} /><input bind:value={next} aria-label={adds} placeholder={adds} maxlength="160" autocomplete="off" onblur={() => next.trim() && ((all = [...all, next.trim()]), (next = ''))} /></form>
+<form onsubmit={add}><Plus size={16} strokeWidth={1.75} /><input bind:value={next} aria-label={adds} placeholder={adds} maxlength={160} autocomplete="off" onblur={() => next.trim() && ((all = [...all, next.trim()]), (next = ''))} /></form>
 
 <style>
 	li,

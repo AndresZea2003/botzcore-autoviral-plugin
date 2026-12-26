@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, Segments, Select, TextField } from '@botzcore/ui';
+	import { Button, Modal, Segments, Select, TextArea, TextField, TextInput } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { kinds, nets, type Kind, type Net } from '../desk/types';
@@ -34,14 +34,12 @@
 
 <Modal open={shell.pasting} title="Traer un comentario" width="30rem" onclose={shut} initialFocusEl={() => field ?? null}>
 	<form id="comentario" onsubmit={done} novalidate>
-		<TextField label="Qué escribió" problem={tried && !text.trim() ? 'Pega aquí lo que escribió.' : undefined}>
-			<textarea class="settings-input" rows="3" maxlength="4000" bind:this={field} bind:value={text} placeholder="Pégalo tal cual"></textarea>
-		</TextField>
+		<TextArea label="Qué escribió" problem={tried && !text.trim() ? 'Pega aquí lo que escribió.' : undefined} rows={3} maxlength={4000} bind:element={field} bind:value={text} placeholder="Pégalo tal cual" />
 		<div class="nets" role="group" aria-label="En qué red">
 			{#each nets as { value } (value)}<button type="button" class="toggle" aria-pressed={net === value} aria-label={value} title={value} onclick={() => (net = value)}><NetMark net={value} size={22} /></button>{/each}
 		</div>
 		<div class="two">
-			<TextField label="Quién"><input class="settings-input" bind:value={who} maxlength="80" autocomplete="off" placeholder="Su nombre o su @" /></TextField>
+			<TextInput label="Quién" bind:value={who} maxlength={80} autocomplete="off" placeholder="Su nombre o su @" />
 			<TextField label="De qué va" group><Select bind:value={kind} options={kinds.map(({ value, label }) => ({ value, label }))} label="De qué va" /></TextField>
 		</div>
 		<div class="two">

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, TextField } from '@botzcore/ui';
+	import { Button, Modal, TextArea } from '@botzcore/ui';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { untrack } from 'svelte';
 	import { desk } from '../desk/desk.svelte';
@@ -41,9 +41,7 @@
 <Modal open={!!shell.consult} title="Comentar con un bot" width="30rem" onclose={shut} initialFocusEl={() => field ?? null}>
 	<form id="comentar" onsubmit={done}>
 		{#if about}<About {about} still />{/if}
-		<TextField label="Qué quieres decirle (opcional)">
-			<textarea class="settings-input" bind:this={field} bind:value={text} rows="2" maxlength="2000" placeholder="¿Cómo lo mejoramos?" onkeydown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); done(); } }}></textarea>
-		</TextField>
+		<TextArea label="Qué quieres decirle (opcional)" bind:element={field} bind:value={text} rows={2} maxlength={2000} placeholder="¿Cómo lo mejoramos?" onkeydown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); done(); } }} />
 		<fieldset>
 			<legend>A quién</legend>
 			<div class="rooms">

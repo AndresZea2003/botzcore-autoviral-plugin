@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ActionMenu, ago, Button } from '@botzcore/ui';
+	import { ActionMenu, ago, Button, TextArea } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -13,6 +13,7 @@
 	import { desk } from '../desk/desk.svelte';
 	import { type Comment } from '../desk/types';
 	import Cover from './Cover.svelte';
+	import Asked from './Asked.svelte';
 	import Face from './Face.svelte';
 	import { lens } from './lens';
 	import Proposal from './Proposal.svelte';
@@ -88,7 +89,9 @@
 					</div>
 				</div>
 			{/each}
-			{#if busy}
+			{#if busy?.mood === 'waiting'}
+				<div class="line ours"><div class="bubble"><Asked bot={helper.id} /><a class="more" href={at(`/equipo?con=${helper.id}`)}>Contestarle en su chat</a></div></div>
+			{:else if busy}
 				<div class="line ours" role="status"><Face who={helper.id} size={32} live /><div class="bubble"><div class="words">{busy.words}…</div></div></div>
 			{:else if draft}
 				<div class="draft" in:slide={eased(260)}><Proposal proposal={draft} inside /></div>
@@ -97,7 +100,7 @@
 			{/if}
 		</div></div>
 		<form onsubmit={send}>
-			<textarea class="settings-input" rows="1" bind:value={text} aria-label="Respuesta para {comment.who}" placeholder={comment.answers.length ? 'Añade algo más…' : 'Escribe tu respuesta y cópiala…'} onkeydown={(event) => event.key === 'Enter' && !event.shiftKey && !event.isComposing && send(event)}></textarea>
+			<TextArea label="Respuesta para {comment.who}" inline rows={1} bind:value={text} placeholder={comment.answers.length ? 'Añade algo más…' : 'Escribe tu respuesta y cópiala…'} onkeydown={(event) => event.key === 'Enter' && !event.shiftKey && !event.isComposing && send(event)} />
 			<Button type="submit" look="primary" icon={Copy} aria-label="Copiar y dar por contestado" title="Copiar y dar por contestado" disabled={!text.trim()} />
 		</form>
 	</div>
@@ -171,7 +174,7 @@
 		align-items: flex-end;
 		gap: 0.5rem;
 	}
-	textarea {
+	form :global(textarea) {
 		field-sizing: content;
 		flex: 1;
 		min-width: 0;

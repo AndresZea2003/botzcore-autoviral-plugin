@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, Select, TextField } from '@botzcore/ui';
+	import { Button, Modal, Select, TextArea, TextField } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { errands } from '../desk/errands.svelte';
@@ -66,9 +66,7 @@
 			<TextField label="Red" group><Select bind:value={() => net, (to) => (net = to as Net)} options={nets.open.map((one) => ({ value: one.id, label: one.id }))} label="Red" /></TextField>
 			<TextField label="Quién" group><Select bind:value={bot} options={bots.map((one) => ({ value: one.id, label: one.name }))} label="Quién lo hace" /></TextField>
 		</div>
-		<TextField label="Qué quieres que haga" problem={trouble} hint={way.said}>
-			<textarea class="settings-input" rows="5" bind:value={ask} placeholder="Mira qué preguntan en mi último video…"></textarea>
-		</TextField>
+		<TextArea label="Qué quieres que haga" problem={trouble} hint={way.said} rows={5} bind:value={ask} placeholder="Mira qué preguntan en mi último video…" />
 		{#if !what?.post && !what?.comment}
 			<div class="kinds">{#each asks as one (one.label)}<button type="button" class="chip" aria-pressed={ask === one.ask} onclick={() => (ask = one.ask)}>{one.label}</button>{/each}</div>
 		{/if}
@@ -93,8 +91,5 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.375rem;
-	}
-	textarea {
-		resize: vertical;
 	}
 </style>

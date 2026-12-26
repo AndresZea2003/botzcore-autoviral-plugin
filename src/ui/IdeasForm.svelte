@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, Segments, Select, Switch, TextField } from '@botzcore/ui';
+	import { Button, Modal, Segments, Select, Switch, TextField, TextInput } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { goto, page } from '../shell/route.svelte';
@@ -23,7 +23,11 @@
 		event.preventDefault();
 		if (!bot) return;
 		shell.wished.add(bot);
-		void desk.ask(bot, `Proponme ${many} ideas${topic.trim() ? ` sobre ${topic.trim()}` : ''}, cada una como idea.`, undefined, { ...(pictured && { pictured: true }) });
+		void desk.ask(bot, `Proponme ${many} ideas${topic.trim() ? ` sobre ${topic.trim()}` : ''}, cada una como idea.`, undefined, { ...(pictured && { pictured: true }) }).then((did) => {
+			if (did) return;
+			shell.wished.delete(bot);
+			shell.tell(desk.troubleOf(bot) ?? 'No se pudo enviar', { href: `/equipo?con=${bot}`, label: 'Ver chat' });
+		});
 		shut();
 		if (page.url.pathname !== '/ideas') void goto('/ideas');
 	}
@@ -31,7 +35,7 @@
 
 <Modal open={shell.wishing} title="Pedir ideas" width="26rem" onclose={shut}>
 	<form id="pedir" class="form" onsubmit={done}>
-		<TextField label="Sobre qué"><input class="settings-input" maxlength="140" autocomplete="off" bind:value={topic} placeholder="Lo que quieras, o déjalo en blanco" /></TextField>
+		<TextInput label="Sobre qué" maxlength={140} autocomplete="off" bind:value={topic} placeholder="Lo que quieras, o déjalo en blanco" />
 		<TextField label="Cuántas" group><Segments bind:value={many} options={['3', '5', '10'].map((one) => ({ value: one, label: one }))} label="Cuántas" /></TextField>
 		<TextField label="A quién" group><Select bind:value={bot} options={bots.map((one) => ({ value: one.id, label: one.name }))} label="A quién" /></TextField>
 		<label class="with"><span><strong>Con imagen</strong><span class="quiet">Una portada para entender cada idea de un vistazo.</span></span><Switch bind:checked={pictured} label="Con imagen" /></label>

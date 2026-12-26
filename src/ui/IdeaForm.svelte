@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, TextField } from '@botzcore/ui';
+	import { Button, Modal, TextArea, TextInput } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { shell } from './shell.svelte';
@@ -33,11 +33,9 @@
 
 <Modal open={!!shell.idea} title={editing ? 'Editar la idea' : 'Nueva idea'} width="28rem" onclose={shut} initialFocusEl={() => field ?? null}>
 	<form id="idea" class="form" onsubmit={done} novalidate>
-		<TextField label="La idea" problem={tried && !title.trim() ? 'Escríbela en una frase.' : undefined}>
-			<input class="settings-input" bind:this={field} bind:value={title} maxlength="140" autocomplete="off" />
-		</TextField>
-		<TextField label="Por qué funcionaría (opcional)"><textarea class="settings-input" bind:value={why} rows="2" maxlength="400"></textarea></TextField>
-		<TextField label="Cómo empezaría (opcional)"><input class="settings-input" bind:value={hook} maxlength="160" autocomplete="off" placeholder="La primera frase del video" /></TextField>
+		<TextInput label="La idea" problem={tried && !title.trim() ? 'Escríbela en una frase.' : undefined} bind:element={field} bind:value={title} maxlength={140} autocomplete="off" />
+		<TextArea label="Por qué funcionaría (opcional)" bind:value={why} rows={2} maxlength={400} />
+		<TextInput label="Cómo empezaría (opcional)" bind:value={hook} maxlength={160} autocomplete="off" placeholder="La primera frase del video" />
 	</form>
 	{#snippet ends()}
 		<Button label="Cancelar" onclick={shut} />

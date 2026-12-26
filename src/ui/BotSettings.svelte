@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Tabs } from '@ark-ui/svelte';
-	import { Avatar, AvatarEditor, Button, ConfirmButton, Segments, Select, seedOf, SettingsDialog, TextField, ToggleRow, type Look } from '@botzcore/ui';
+	import { Avatar, AvatarEditor, Button, ConfirmButton, type Look, seedOf, Segments, Select, SettingsDialog, TextArea, TextField, TextInput, ToggleRow } from '@botzcore/ui';
 	import Team from '@lucide/svelte/icons/bot-message-square';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -80,13 +80,9 @@
 				<Tabs.Content value="perfil" class="settings-pane">
 					<div class="parts">
 						{#if one.here}
-							<TextField label="Nombre" problem={wrong}>
-								<input class="settings-input" bind:value={name} maxlength={nameLength} autocomplete="off" spellcheck="false" aria-invalid={!!wrong} onchange={rename} />
-							</TextField>
+							<TextInput label="Nombre" problem={wrong} bind:value={name} maxlength={nameLength} autocomplete="off" spellcheck="false" aria-invalid={!!wrong} onchange={rename} />
 						{:else}<p class="quiet">{one.name} ya no está en botzcore, así que no puede contestar. Lo que hizo sigue aquí.</p>{/if}
-						<TextField label="A qué se dedica">
-							<textarea class="settings-input" bind:value={member.does} rows="2" maxlength={doesLength} placeholder="Por ejemplo, escribe los guiones"></textarea>
-						</TextField>
+						<TextArea label="A qué se dedica" bind:value={member.does} rows={2} maxlength={doesLength} placeholder="Por ejemplo, escribe los guiones" />
 						<TextField label="Área" group><Select bind:value={() => areaOf(member), (area) => (member.area = area)} options={[...areas]} label="Área" /></TextField>
 						<VoicePick bot={one} />
 						<ul class="settings-picks">

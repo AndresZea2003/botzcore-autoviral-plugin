@@ -28,7 +28,7 @@
 	const bots = $derived((room?.bots ?? []).flatMap((id) => desk.bot(id) ?? []));
 	const shown = $derived(!!on && call.big);
 	const live = $derived(!!call.room && call.phase === 'live');
-	const thinking = $derived(live && call.room ? desk.doingIn(call.room) : undefined);
+	const thinking = $derived(live && call.room && !desk.askedIn(call.room) ? desk.doingIn(call.room) : undefined);
 	/** Lo último que dijo un bot en esta llamada. */
 	const said = $derived(live ? room?.said.findLast((one) => one.at >= call.since && one.by !== 'yo' && one.text) : undefined);
 	/** Lo último que dijo la persona, hasta que le contestan. */
@@ -107,7 +107,7 @@
 
 		{#if writing}
 			<form onsubmit={send} transition:fade={eased(160)}>
-				<input aria-label="Escribirle en la llamada" placeholder="Escríbele" bind:value={text} maxlength="600" autocomplete="off" {@attach (node) => node.focus()} />
+				<input aria-label="Escribirle en la llamada" placeholder="Escríbele" bind:value={text} maxlength={600} autocomplete="off" {@attach (node) => node.focus()} />
 				<button type="submit" aria-label="Enviar" disabled={!text.trim()}><SendHorizontal size={20} strokeWidth={1.75} /></button>
 			</form>
 		{/if}

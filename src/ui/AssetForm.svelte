@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, ConfirmButton, Modal, Select, TextField } from '@botzcore/ui';
+	import { Button, ConfirmButton, Modal, Select, TextField, TextInput } from '@botzcore/ui';
 	import Download from '@lucide/svelte/icons/download';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Upload from '@lucide/svelte/icons/upload';
@@ -103,10 +103,10 @@
 		{:else}
 			<button type="button" class="pick" onclick={() => picker?.click()}><Upload size={20} strokeWidth={1.75} />{files.length ? (files.length === 1 ? files[0].name : `${files.length} archivos`) : 'Elegir archivos'}</button>
 			<input bind:this={picker} type="file" multiple hidden onchange={(event) => { files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; }} />
-			{#if !files.length}<TextField label="O un enlace"><input class="settings-input" inputmode="url" autocomplete="off" bind:value={link} placeholder="Pega aquí la dirección" /></TextField>{/if}
+			{#if !files.length}<TextInput label="O un enlace" inputmode="url" autocomplete="off" bind:value={link} placeholder="Pega aquí la dirección" />{/if}
 		{/if}
-		{#if files.length < 2}<TextField label="Nombre"><input class="settings-input" maxlength="80" autocomplete="off" bind:value={name} placeholder={files.length ? bare(files[0]) : ''} /></TextField>{/if}
-		<TextField label="Para qué sirve" hint={one ? undefined : 'Con esto lo encuentran tus bots.'}><input class="settings-input" maxlength="200" autocomplete="off" bind:value={about} placeholder="Estilo de animación con papel recortado" /></TextField>
+		{#if files.length < 2}<TextInput label="Nombre" maxlength={80} autocomplete="off" bind:value={name} placeholder={files.length ? bare(files[0]) : ''} />{/if}
+		<TextInput label="Para qué sirve" hint={one ? undefined : 'Con esto lo encuentran tus bots.'} maxlength={200} autocomplete="off" bind:value={about} placeholder="Estilo de animación con papel recortado" />
 		<TextField label="De quién" group><Select bind:value={whose} options={[{ value: '', label: 'De todos los bots' }, ...desk.bots.map((it) => ({ value: it.id, label: `Solo de ${it.name}` }))]} label="De quién" /></TextField>
 		{#if trouble}<p class="trouble" role="alert" use:inview>{trouble}</p>{/if}
 	</form>

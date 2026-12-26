@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ActionMenu, Blank, Button } from '@botzcore/ui';
+	import { ActionMenu, Blank, Button, TextInput } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import Clapperboard from '@lucide/svelte/icons/clapperboard';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -82,7 +82,7 @@
 			<div class="kept">
 				<h2 class="part-title" id="tuyas">Guardadas <span class="quiet figures">{desk.ideas.length}</span></h2>
 				<form onsubmit={jot}>
-					<input class="settings-input" aria-label="Apunta una idea" placeholder="Apunta una idea antes de que se vaya…" maxlength="140" autocomplete="off" bind:value={jotted} />
+					<TextInput label="Apunta una idea" inline placeholder="Apunta una idea antes de que se vaya…" maxlength={140} autocomplete="off" bind:value={jotted} />
 					<Button type="submit" look="bordered" icon={Plus} label="Guardar" disabled={!jotted.trim()} />
 				</form>
 			</div>
@@ -177,7 +177,7 @@
 			gap: 0.5rem;
 			min-width: min(100%, 18rem);
 		}
-		& input {
+		& :global(input) {
 			flex: 1;
 			min-width: 0;
 		}

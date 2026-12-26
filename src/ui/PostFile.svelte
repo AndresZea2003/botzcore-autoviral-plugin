@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@botzcore/ui';
+	import { Button, ToolButton } from '@botzcore/ui';
 	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import Repeat from '@lucide/svelte/icons/repeat-2';
 	import Team from '@lucide/svelte/icons/bot-message-square';
@@ -24,7 +24,7 @@
 <div class="file-head">
 	<span class="art"><Cover cover={piece.cover} /></span>
 	<div class="file-name"><h2>{piece.title}</h2><p class="quiet">{piece.series ?? 'Suelta'}{one ? `. ${stop(`Salió ${moment(one.at).toLowerCase()}`)}` : ''}</p></div>
-	<button type="button" class="tool" aria-label="Cerrar la ficha" title="Cerrar" onclick={onshut}><X size={17} strokeWidth={1.75} /></button>
+	<ToolButton label="Cerrar la ficha" icon={X} title="Cerrar" onclick={onshut} />
 </div>
 <div class="file-body">
 	{#if one && post?.stats}

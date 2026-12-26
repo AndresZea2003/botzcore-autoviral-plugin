@@ -59,7 +59,7 @@
 		<header>
 			<span class="face"><Face who="canal" name={desk.name} size={shell.phone.current ? 96 : 128} /></span>
 			<div class="who">
-				<h1 class:page-title={!shell.phone.current} aria-label={desk.name}><input aria-label="Cómo se llama tu canal" placeholder="Ponle nombre a tu canal" maxlength="60" autocomplete="off" spellcheck="false" bind:value={desk.data.name} /></h1>
+				<h1 class:page-title={!shell.phone.current} aria-label={desk.name}><input aria-label="Cómo se llama tu canal" placeholder="Ponle nombre a tu canal" maxlength={60} autocomplete="off" spellcheck="false" bind:value={desk.data.name} /></h1>
 				{#if handle}<p class="quiet">{handle}</p>{/if}
 				{#if desk.data.kit.promise}<p class="promise clamp2">{desk.data.kit.promise}</p>{/if}
 				{#if used.length}<p class="used">{#each used as one (one.value)}<NetMark net={one.value} size={22} />{/each}</p>{/if}

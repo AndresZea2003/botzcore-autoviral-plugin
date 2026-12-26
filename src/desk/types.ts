@@ -1,3 +1,4 @@
+import type { Choices } from '../shell/asked';
 import type { Look, Mood } from '@botzcore/ui';
 import type { Attached, Pointed } from '../shell/heart.svelte';
 import type { Own } from './plans';
@@ -162,7 +163,7 @@ export type About = { kind: 'pieza' | 'comentario' | 'idea' | 'salida'; id: stri
  * `offers` son las propuestas que un bot trae con lo que dice, para decidirlas ahí mismo; `pointed`, los archivos que señala, y `files`, los que
  * van con ello. `session` es la conversación de botzcore en que se dijo; `spoken`, si fue en una llamada, y `call`, si es una llamada, lo que duró.
  */
-export type Line = { id: string; at: number; by: Owner; text: string; /** Lo mandó Autoviral, de la carpeta de recursos. */ handed?: boolean; about?: About; offers?: string[]; pointed?: Pointed[]; files?: Attached[]; auto?: boolean; /** Lo hizo a una hora: de qué tarea, o vacío si ya no se sabe. */ task?: string; session?: string; spoken?: boolean; /** Una nota de voz. Lo que dice, si ya la oyó un bot, es su texto. */ note?: boolean; call?: number; /** Un bot que se quedó esperando a que se le active su pantalla. */ screen?: boolean };
+export type Line = { id: string; at: number; by: Owner; text: string; /** Entre qué da a elegir, si pregunta algo. */ choices?: Choices; /** Lo mandó Autoviral, de la carpeta de recursos. */ handed?: boolean; about?: About; offers?: string[]; pointed?: Pointed[]; files?: Attached[]; auto?: boolean; /** Lo hizo a una hora: de qué tarea, o vacío si ya no se sabe. */ task?: string; session?: string; spoken?: boolean; /** Una nota de voz. Lo que dice, si ya la oyó un bot, es su texto. */ note?: boolean; call?: number; /** Un bot que se quedó esperando a que se le active su pantalla. */ screen?: boolean };
 /** Con qué se reacciona a un mensaje, de entrada. */
 export const reactions = ['👍', '❤️', '😂', '😮', '🙏', '🔥'] as const;
 export type Doing = { mood: Mood; words: string };

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ActionMenu, Button, Segments, Select } from '@botzcore/ui';
+	import { ActionMenu, Button, Segments, Select, ToolButton } from '@botzcore/ui';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Team from '@lucide/svelte/icons/bot-message-square';
@@ -41,7 +41,7 @@
 {#snippet preview()}
 	<div class="view">
 		<div class="switch" role="group" aria-label="En qué red se ve">
-			{#each piece.versions as one (one.net)}<button type="button" class="tool" aria-pressed={one.net === seen} aria-label="Ver en {one.net}" title={one.net} onclick={() => (net = one.net)}><NetMark net={one.net} size={22} /></button>{/each}
+			{#each piece.versions as one (one.net)}<ToolButton label="Ver en {one.net}" aria-pressed={one.net === seen} title={one.net} onclick={() => (net = one.net)}><NetMark net={one.net} size={22} /></ToolButton>{/each}
 		</div>
 		<PhoneView {piece} net={seen} />
 	</div>
@@ -50,7 +50,7 @@
 <div class="studio" bind:clientWidth={width}>
 	<header>
 		<a {@attach phone ? lens : undefined} class={phone ? 'round' : 'tool'} href={at('/tablero')} aria-label="Volver" title="Volver" onclick={(event) => shell.back(event)}><ChevronLeft size={phone ? 24 : 18} strokeWidth={1.75} /></a>
-		<input class="title page-title" aria-label="Título de la pieza" bind:value={piece.title} maxlength="120" autocomplete="off" />
+		<input class="title page-title" aria-label="Título de la pieza" bind:value={piece.title} maxlength={120} autocomplete="off" />
 		<div class="does">
 			<span class="stage"><Select value={piece.stage} options={stages.map(({ value, label }) => ({ value, label }))} label="Etapa" onchange={(to) => desk.move(piece.id, to as Stage)} /></span>
 			<Button look="primary" icon={CalendarPlus} label={coming.length ? (shell.phone.current ? moment(coming[0].at).replace(/^\S+ (?=\d)/, '') : moment(coming[0].at)) : 'Programar'} title={coming.length ? 'Cambiar cuándo sale' : undefined} onclick={() => (shell.plan = { piece: piece.id })} />
@@ -148,7 +148,7 @@
 		min-height: 2.25rem;
 		margin-bottom: 0.875rem;
 
-		& .tool {
+		& :global(.tool) {
 			width: 2.25rem;
 			height: 2.25rem;
 			opacity: 0.5;
@@ -157,7 +157,7 @@
 			&:hover {
 				opacity: 0.8;
 			}
-			&[aria-pressed='true'] {
+			&:global([aria-pressed='true']) {
 				background-color: color-mix(in oklab, var(--color-ink) 10%, transparent);
 				opacity: 1;
 			}

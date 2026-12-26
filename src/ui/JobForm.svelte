@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Modal, Select, TextField, ToggleRow } from '@botzcore/ui';
+	import { Button, DateTimeField, Modal, Select, TextArea, TextField, ToggleRow } from '@botzcore/ui';
 	import { untrack } from 'svelte';
 	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
@@ -101,9 +101,7 @@
 
 <Modal open={!!shell.job} title={editing ? 'Editar la tarea' : 'Tarea para un bot'} width="30rem" onclose={shut} initialFocusEl={() => field ?? null}>
 	<form id="programar" class="form" onsubmit={done} novalidate>
-		<TextField label="Qué quieres que haga" problem={tried ? wrong.task : undefined}>
-			<textarea class="settings-input" bind:this={field} bind:value={task} rows="3" maxlength="2000" placeholder="Proponme tres ideas nuevas para esta semana"></textarea>
-		</TextField>
+		<TextArea label="Qué quieres que haga" problem={tried ? wrong.task : undefined} bind:element={field} bind:value={task} rows={3} maxlength={2000} placeholder="Proponme tres ideas nuevas para esta semana" />
 		{#if !editing && !task}
 			<div class="row samples" role="group" aria-label="Ejemplos">
 				{#each samples as one (one.label)}<Button size="small" look="bordered" label={one.label} onclick={() => start(one)} />{/each}
@@ -120,7 +118,7 @@
 			</div>
 		</TextField>
 		{#if rhythm !== 'once'}
-			<TextField label="Hasta (opcional)" problem={tried ? wrong.until : undefined}><input class="settings-input until" type="date" min={dayIn(Date.now())} bind:value={until} /></TextField>
+			<DateTimeField label="Hasta (opcional)" problem={tried ? wrong.until : undefined} class="until" type="date" min={dayIn(Date.now())} bind:value={until} />
 		{/if}
 		{#if !alone}<ul class="settings-picks"><ToggleRow name="Avisarme cuando termine" bind:checked={notify} aside="Lo que haga queda en su chat." /></ul>{/if}
 		<p class="quiet">{alone ? `Lo hará mientras tengas ${given.name} abierta, y queda en su chat. No entra en tus redes ni publica.` : agenda.desktop(bot) ? 'Trabaja en su propio escritorio, con lo que tenga abierto allí.' : 'Escribe y te propone. No entra en tus redes ni publica.'}</p>
@@ -133,9 +131,6 @@
 </Modal>
 
 <style>
-	textarea {
-		resize: vertical;
-	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;
@@ -149,7 +144,7 @@
 	.samples {
 		margin-top: -0.5rem;
 	}
-	.until {
+	form :global(.until) {
 		width: 11rem;
 	}
 	.trouble {

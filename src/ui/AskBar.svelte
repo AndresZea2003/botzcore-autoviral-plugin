@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { Button, Input, Presence, Select } from '@botzcore/ui';
+	import { Button, Input, Presence, Select, ToolButton } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import { slide } from 'svelte/transition';
 	import { untrack } from 'svelte';
 	import X from '@lucide/svelte/icons/x';
 	import { desk } from '../desk/desk.svelte';
 	import type { Piece } from '../desk/types';
+	import Asked from './Asked.svelte';
 	import Buddies from './Buddies.svelte';
 	import Cover from './Cover.svelte';
 	import Face from './Face.svelte';
@@ -40,11 +41,14 @@
 	const trouble = $derived(bot && !desk.helping ? desk.troubleOf(bot.id) : undefined);
 	let text = $state('');
 	function ask(words: string) {
+		if (bot && asked) return void desk.answer(bot.id, words).then((did) => did && (text = ''));
 		if (!bot || !words.trim() || desk.helping || busy) return;
 		void desk.help(piece.id, bot.id, words.trim());
 		text = '';
 	}
-	const busy = $derived(!!bot && !!desk.doingOf(bot.id));
+	/** Si preguntó algo y espera: lo que se escriba es la respuesta. */
+	const asked = $derived(bot && desk.askedIn(bot.id));
+	const busy = $derived(!!bot && !!desk.doingOf(bot.id) && !asked);
 	async function sound(file: File) {
 		const [to, sent] = [bot.id, await heart.put(bot.id, file, () => undefined).catch(() => undefined)];
 		if (!sent || busy || desk.helping) return shell.tell('No se pudo enviar la nota de voz');
@@ -56,9 +60,11 @@
 
 {#if bot}
 	<div class="ask">
-		{#if hint}
+		{#if asked}
+			<div class="hint offer sheet" transition:slide={eased(260)}><Asked bot={bot.id} /></div>
+		{:else if hint}
 			<div class="hint offer sheet" transition:slide={eased(260)} role="status">
-				<header><Face who={hint.bot} size={24} /><p>{simple(hint.words)}</p><button type="button" class="tool" aria-label="Quitar" title="Quitar" onclick={() => desk.decline(piece.id)}><X size={16} strokeWidth={1.75} /></button></header>
+				<header><Face who={hint.bot} size={24} /><p>{simple(hint.words)}</p><ToolButton label="Quitar" icon={X} onclick={() => desk.decline(piece.id)} /></header>
 				{#if hint.kind === 'ganchos'}
 					<ul class="hooks">{#each hint.hooks as one (one)}<li><button type="button" onclick={() => desk.accept(piece.id, one)}><span>{one}</span><span class="use">Usar</span></button></li>{/each}</ul>
 				{:else if hint.kind === 'guion'}
@@ -80,7 +86,7 @@
 		<form onsubmit={(event) => (event.preventDefault(), send())}>
 			<footer>
 				{#key bot.id}<Buddies room={{ id: `estudio:${piece.id}`, bots: [bot.id], said: [] }} {presence} />{/key}
-				<div class="chat-entry"><Input {presence} bind:text {busy} longest={20000} faces={(id) => desk.bot(id)} onsend={send} placeholder="Pídele algo a {bot.name} sobre esta pieza…" /><HoldNote empty={!busy && !desk.helping && !text.trim()} onnote={sound} /></div>
+				<div class="chat-entry"><Input {presence} bind:text {busy} longest={20000} faces={(id) => desk.bot(id)} onsend={send} placeholder={asked ? `Contéstale a ${bot.name}…` : `Pídele algo a ${bot.name} sobre esta pieza…`} /><HoldNote empty={!busy && !asked && !desk.helping && !text.trim()} onnote={sound} /></div>
 			</footer>
 		</form>
 	</div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Segments } from '@botzcore/ui';
+	import { Button, Segments, ToolButton } from '@botzcore/ui';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -95,8 +95,8 @@
 			<span class="by-top"><Button look="primary" size="small" icon={CalendarPlus} label="Programar" onclick={() => (shell.plan = {})} /></span>
 		</Head>
 		<div class="bar">
-			<button type="button" class="tool" aria-label="Anterior" title="Anterior" onclick={() => go(-1)}><ChevronLeft size={18} strokeWidth={1.75} /></button>
-			<button type="button" class="tool" aria-label="Siguiente" title="Siguiente" onclick={() => go(1)}><ChevronRight size={18} strokeWidth={1.75} /></button>
+			<ToolButton label="Anterior" onclick={() => go(-1)}><ChevronLeft size={18} strokeWidth={1.75} /></ToolButton>
+			<ToolButton label="Siguiente" onclick={() => go(1)}><ChevronRight size={18} strokeWidth={1.75} /></ToolButton>
 			<h2 class="part-title">{title}</h2>
 			{#if !now || (shell.phone.current && chosen.away)}<Button size="small" label="Hoy" onclick={() => (from = midnight(Date.now()))} />{/if}
 			<span class="which"><Lone><Segments bind:value={view} options={[{ value: 'semana', label: 'Semana' }, { value: 'mes', label: 'Mes' }]} label="Cuánto se ve" size="small" /></Lone></span>
@@ -135,7 +135,7 @@
 								{#if piece}<button type="button" class={['small', { gone: one.done }]} title="{hour(one.at)}. {piece.title}" draggable={!one.done} ondragstart={(event) => { event.dataTransfer?.setData('text/plain', one.id); carried = { posts: posts.map((it) => it.id) }; }} ondragend={() => (carried = over = undefined)} onclick={() => openPost(one)}><span class="mini"><Cover cover={piece.cover} /></span><span class="lines-of"><span class="cut">{piece.title}</span><span class="marks">{#each posts as it (it.id)}<NetMark net={it.net} size={14} />{/each}</span></span></button>{/if}
 							{/each}
 							{#if grouped(day.posts).length > 3}<button type="button" class="lead-to quiet more" onclick={() => ((view = 'semana'), (from = day.at))}>{grouped(day.posts).length - 3} más</button>{/if}
-							{#if day.away >= 0}<button type="button" class="tool put" aria-label="Programar algo el {dayNamed(day.at)}" title="Programar algo" onclick={() => (shell.plan = { day: day.at })}><Plus size={15} strokeWidth={2} /></button>{/if}
+							{#if day.away >= 0}<ToolButton label="Programar algo el {dayNamed(day.at)}" icon={Plus} class="put" title="Programar algo" onclick={() => (shell.plan = { day: day.at })} />{/if}
 						{/if}
 					</li>
 				{/each}
@@ -372,16 +372,15 @@
 		padding-left: 0.25rem;
 		font-size: 0.75rem;
 	}
-	.put {
+	li :global(.put) {
 		position: absolute;
 		right: 0.25rem;
 		bottom: 0.25rem;
 		opacity: 0;
-
-		li:hover > &,
-		&:focus-visible {
-			opacity: 1;
-		}
+	}
+	li:hover > :global(.put),
+	li :global(.put:focus-visible) {
+		opacity: 1;
 	}
 	section {
 		margin-top: 1.75rem;

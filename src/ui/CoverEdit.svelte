@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, TextField } from '@botzcore/ui';
+	import { Button, TextArea } from '@botzcore/ui';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import X from '@lucide/svelte/icons/x';
 	import { keep } from '../desk/files';
@@ -24,9 +24,7 @@
 <div class="cover-edit">
 	<div class="art"><Cover cover={piece.cover} /></div>
 	<div class="form">
-		<TextField label="Lo que dice" hint="Cada renglón llena el ancho. Tres o cuatro palabras se leen mejor.">
-			<textarea class="settings-input" rows="3" maxlength="60" bind:value={piece.cover.words}></textarea>
-		</TextField>
+		<TextArea label="Lo que dice" hint="Cada renglón llena el ancho. Tres o cuatro palabras se leen mejor." rows={3} maxlength={60} bind:value={piece.cover.words} />
 		<fieldset>
 			<legend>Tinta</legend>
 			<div class="inks">
@@ -72,9 +70,6 @@
 		align-self: start;
 		overflow: hidden;
 		border-radius: var(--round-md);
-	}
-	textarea {
-		resize: none;
 	}
 	legend {
 		margin-bottom: 0.5rem;

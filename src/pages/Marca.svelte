@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@botzcore/ui';
+	import { Button, TextArea, TextInput, ToolButton } from '@botzcore/ui';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import { desk } from '../desk/desk.svelte';
@@ -20,11 +20,11 @@
 		<Head title="Tu marca">{#snippet said()}Los bots la leen antes de escribir{/snippet}</Head>
 
 			<div class="halves kit">
-				<section class="sheet"><h2 class="part-title">Qué prometes</h2><textarea class="settings-input" rows="3" aria-label="Qué prometes" bind:value={kit.promise} placeholder="En una frase, por qué alguien te seguiría"></textarea></section>
-				<section class="sheet"><h2 class="part-title">A quién le hablas</h2><textarea class="settings-input" rows="3" aria-label="A quién le hablas" bind:value={kit.audience} placeholder="Quién es, qué le cuesta, cuándo te ve"></textarea></section>
+				<section class="sheet"><h2 class="part-title">Qué prometes</h2><TextArea label="Qué prometes" inline grow rows={3} bind:value={kit.promise} placeholder="En una frase, por qué alguien te seguiría" /></section>
+				<section class="sheet"><h2 class="part-title">A quién le hablas</h2><TextArea label="A quién le hablas" inline grow rows={3} bind:value={kit.audience} placeholder="Quién es, qué le cuesta, cuándo te ve" /></section>
 				<section class="sheet accounts">
 					<h2 class="part-title">Tus cuentas</h2>
-					<ul class="tags">{#each nets as { value } (value)}<li><NetMark net={value} size={22} /><input aria-label="Tu cuenta en {value}" value={desk.accountOf(value) ?? ''} placeholder="Tu @ en {value}" maxlength="80" autocomplete="off" spellcheck="false" onchange={(event) => desk.setAccount(value, event.currentTarget.value)} /></li>{/each}</ul>
+					<ul class="tags">{#each nets as { value } (value)}<li><NetMark net={value} size={22} /><input aria-label="Tu cuenta en {value}" value={desk.accountOf(value) ?? ''} placeholder="Tu @ en {value}" maxlength={80} autocomplete="off" spellcheck="false" onchange={(event) => desk.setAccount(value, event.currentTarget.value)} /></li>{/each}</ul>
 				</section>
 				<section class="sheet"><h2 class="part-title">Cómo suenas</h2><Words bind:all={kit.voice} label="Regla de tono" adds="Añadir una regla de tono" /></section>
 				<section class="sheet"><h2 class="part-title">Lo que nunca dices</h2><Words bind:all={kit.avoid} label="Algo que no dices" adds="Añadir algo que evitar" /></section>
@@ -36,7 +36,7 @@
 							<li>
 								<input class="name" aria-label="Nombre del grupo" bind:value={set.name} autocomplete="off" />
 								<input aria-label="Etiquetas de {set.name}" value={set.tags.map((tag) => `#${tag}`).join(' ')} placeholder="#una #dos" onchange={(event) => (set.tags = tagsOf(event.currentTarget.value))} autocomplete="off" />
-								<button type="button" class="tool" aria-label="Quitar el grupo {set.name}" title="Quitar" onclick={() => kit.tags.splice(at, 1)}><X size={15} strokeWidth={1.75} /></button>
+								<ToolButton label="Quitar el grupo {set.name}" icon={X} title="Quitar" onclick={() => kit.tags.splice(at, 1)} />
 							</li>
 						{/each}
 					</ul>
@@ -46,7 +46,7 @@
 					<h2 class="part-title">Colores</h2>
 					<ul class="colors">
 						{#each kit.colors as one, at (one)}
-							<li><label class="swatch" style:background-color={one.value}><input type="color" bind:value={one.value} aria-label="Color {one.name}" /></label><input class="settings-input" bind:value={one.name} aria-label="Nombre del color" autocomplete="off" /><span class="quiet figures">{one.value}</span><button type="button" class="tool" aria-label="Quitar {one.name}" title="Quitar" onclick={() => kit.colors.splice(at, 1)}><X size={15} strokeWidth={1.75} /></button></li>
+							<li><label class="swatch" style:background-color={one.value}><input type="color" bind:value={one.value} aria-label="Color {one.name}" /></label><TextInput label="Nombre del color" inline bind:value={one.name} autocomplete="off" /><span class="quiet figures">{one.value}</span><ToolButton label="Quitar {one.name}" icon={X} title="Quitar" onclick={() => kit.colors.splice(at, 1)} /></li>
 						{/each}
 					</ul>
 					<Button size="small" icon={Plus} label="Añadir un color" onclick={() => kit.colors.push({ name: 'Nuevo', value: '#dd3a1b' })} />
@@ -56,7 +56,7 @@
 					<ul class="colors">
 						{#each kit.series as one, at (one)}
 							{@const many = desk.data.pieces.filter((it) => it.series === one.name).length}
-							<li class="serie"><span class="swatch" style:background-color={inks[one.ink][0]}></span><div class="two"><input class="name" bind:value={() => one.name, (to) => { for (const it of desk.data.pieces) if (it.series === one.name) it.series = to; one.name = to; }} aria-label="Nombre de la serie" autocomplete="off" /><input bind:value={one.said} aria-label="De qué va {one.name}" placeholder="De qué va" autocomplete="off" /></div><span class="quiet">{plural(many, 'pieza', 'piezas')}</span><button type="button" class="tool" aria-label="Quitar {one.name}" title="Quitar" onclick={() => kit.series.splice(at, 1)}><X size={15} strokeWidth={1.75} /></button></li>
+							<li class="serie"><span class="swatch" style:background-color={inks[one.ink][0]}></span><div class="two"><input class="name" bind:value={() => one.name, (to) => { for (const it of desk.data.pieces) if (it.series === one.name) it.series = to; one.name = to; }} aria-label="Nombre de la serie" autocomplete="off" /><input bind:value={one.said} aria-label="De qué va {one.name}" placeholder="De qué va" autocomplete="off" /></div><span class="quiet">{plural(many, 'pieza', 'piezas')}</span><ToolButton label="Quitar {one.name}" icon={X} title="Quitar" onclick={() => kit.series.splice(at, 1)} /></li>
 						{/each}
 					</ul>
 					<Button size="small" icon={Plus} label="Añadir una serie" onclick={() => kit.series.push({ name: 'Nueva serie', said: '', ink: free })} />
@@ -74,12 +74,6 @@
 
 		& h2 {
 			margin-bottom: 0.625rem;
-		}
-		& textarea {
-			field-sizing: content;
-			width: 100%;
-			min-height: 4.5rem;
-			resize: none;
 		}
 	}
 	.tags li,
@@ -134,7 +128,7 @@
 			outline-offset: 2px;
 		}
 	}
-	.colors .settings-input {
+	.colors :global(.settings-input) {
 		flex: 1;
 		min-width: 0;
 		border-color: transparent;

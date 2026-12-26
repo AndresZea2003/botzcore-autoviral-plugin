@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Menu, Portal } from '@ark-ui/svelte';
-	import { Button, Modal, TextField } from '@botzcore/ui';
+	import { Button, Modal, TextInput } from '@botzcore/ui';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
@@ -88,9 +88,7 @@
 
 	<Modal open={making} title="Nuevo proyecto" said="Tendrá su propio canal, sus piezas y sus bots." width="24rem" onclose={() => (making = busy)} initialFocusEl={() => field ?? null}>
 		<form id="nuevo-proyecto" onsubmit={make} novalidate>
-			<TextField label="Nombre" problem={(tried && wrong) || trouble || undefined}>
-				<input class="settings-input" bind:this={field} bind:value={name} maxlength="60" autocomplete="off" aria-invalid={tried && !!wrong} />
-			</TextField>
+			<TextInput label="Nombre" problem={(tried && wrong) || trouble || undefined} bind:element={field} bind:value={name} maxlength={60} autocomplete="off" aria-invalid={tried && !!wrong} />
 		</form>
 		{#snippet ends()}
 			<Button label="Cancelar" disabled={busy} onclick={() => (making = false)} />

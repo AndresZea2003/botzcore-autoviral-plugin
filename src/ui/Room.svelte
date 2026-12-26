@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Input, Markdown, Notice, Presence, type Attachment } from '@botzcore/ui';
+	import { type Attachment, Button, Input, Markdown, Notice, Presence, ToolButton } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import AppWindow from '@lucide/svelte/icons/app-window';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
@@ -34,6 +34,7 @@
 	import Face from './Face.svelte';
 	import Faces from './Faces.svelte';
 	import Files from './Files.svelte';
+	import Choices from './Choices.svelte';
 	import HoldNote from './HoldNote.svelte';
 	import { lending } from './lending';
 	import { lens } from './lens';
@@ -61,6 +62,9 @@
 	/** Lo que se le puede pedir con un toque: lo de su oficio. */
 	const asks = $derived(craftOf(bot)?.asks ?? []);
 	const now = $derived(desk.doingIn(room.id));
+	/** Si uno preguntó algo y espera: lo que se escriba es la respuesta. */
+	const asked = $derived(desk.askedIn(room.id));
+	const answerable = $derived(asked ? asked.id : now ? undefined : room.said.at(-1)?.id);
 	/** Quién fue el último que hizo algo: al acabar, lo que lo cuenta aún se está quitando. */
 	let was: typeof now;
 	const lately = $derived((was = now ?? was));
@@ -163,15 +167,17 @@
 
 	/** Una nota de voz recién grabada sale sola; si ahora no se puede, se queda adjunta. */
 	async function sound(file: File) {
+		if (asked) return shell.tell('Contéstale primero con palabras: la nota de voz, en el siguiente mensaje');
 		const sent = now ? undefined : await heart.put(room.bots[0], file, () => undefined).catch(() => undefined);
 		if (!sent || now || !(await desk.ask(room.id, '', undefined, { note: true }, [sent]))) attach([file]);
 	}
 	function send(words = text) {
 		const attached = files.flatMap((one) => one.sent ?? []);
-		if ((!words.trim() && !attached.length) || now || coming) return;
+		if ((!words.trim() && !attached.length) || (now && !asked) || coming) return;
+		if (asked && attached.length) return shell.tell('Contéstale primero con palabras: los archivos, en el siguiente mensaje');
 		if (calling && call.speaking) call.interrupt();
 		const had = files;
-		void desk.ask(room.id, words.trim(), undefined, calling ? { spoken: true } : !words.trim() && attached.length === 1 && attached[0].name.startsWith(named) ? { note: true } : {}, attached).then((did) => {
+		void (asked ? desk.answer(room.id, words) : desk.ask(room.id, words.trim(), undefined, calling ? { spoken: true } : !words.trim() && attached.length === 1 && attached[0].name.startsWith(named) ? { note: true } : {}, attached)).then((did) => {
 			if (did) return;
 			if (!text) text = words;
 			if (!files.length) files = had;
@@ -180,7 +186,7 @@
 		files = [];
 	}
 	/** Con Intro o con el botón, que envía el formulario: mandar lo escrito o, si está en ello, pararlo. */
-	const enter = () => (now ? void desk.hush(room.id) : send());
+	const enter = () => (now && !asked ? void desk.hush(room.id) : send());
 
 	const optionsOf = $derived<Option[][]>([
 		[room.name ? { value: 'editar', label: 'Editar grupo', icon: Pencil } : { value: 'ajustes', label: `Ajustes de ${title}`, icon: Settings }, ...(!room.name && bot?.here ? [{ value: 'programar', label: 'Programarle una tarea', icon: CalendarClock }] : []), ...(room.said.length ? [{ value: 'seleccionar', label: 'Seleccionar mensajes', icon: SquareCheck }] : [])],
@@ -265,7 +271,7 @@
 			<Faces {room} size={phone ? 36 : 40} />
 			<span>
 				<strong class="cut">{title}</strong>
-				<span class="quiet cut">{now ? `${room.name ? `${desk.nameOf(now.bot)}: ` : ''}${now.words}…` : room.name ? ['Tú', ...room.bots.map(desk.nameOf)].join(', ') : bot?.does}</span>
+				<span class="quiet cut">{now ? `${room.name ? `${desk.nameOf(now.bot)}: ` : ''}${now.words}${asked ? '' : '…'}` : room.name ? ['Tú', ...room.bots.map(desk.nameOf)].join(', ') : bot?.does}</span>
 			</span>
 		</button>
 		<div class={['tools', { glass: phone }]} {@attach phone ? lens : undefined}>
@@ -302,6 +308,7 @@
 										{#if one.about}<About about={one.about} />{/if}
 										{#if one.files}<Files {one} bot={one.by === 'yo' ? room.bots[0] : one.by} />{/if}
 										<div class="words" class:rich={one.by !== 'yo'}>{#if one.by === 'yo'}{one.files && (one.text === 'Mira esto.' || (one.note && one.text === 'Nota de voz')) ? '' : called(one.text)}{:else}<Markdown text={called(one.text)} />{/if}<span class="meta figures">{#if one.spoken}<span role="img" aria-label="Dicho en una llamada" title="Dicho en una llamada"><AudioLines size={13} strokeWidth={2} /></span>{/if}<time datetime={new Date(one.at).toISOString()}>{hour(one.at)}</time></span></div>
+										{#if one.choices}<Choices choices={one.choices} open={one.id === answerable} onpick={(text) => send(text)} />{/if}
 										{#each one.pointed ?? [] as file, index (index)}<Shot bot={one.by} session={one.session} spoken={one.id} nth={index} {file} />{/each}
 										{#each one.offers ?? [] as id (id)}
 											{@const offer = desk.data.proposals.find((it) => it.id === id)}
@@ -314,7 +321,7 @@
 											</div>
 										{/if}
 										<div class="acts">
-											<button type="button" class="tool" aria-haspopup="menu" aria-label="Opciones del mensaje" title="Opciones del mensaje" onclick={menuHere}><Ellipsis size={15} strokeWidth={2} /></button>
+											<ToolButton label="Opciones del mensaje" icon={Ellipsis} aria-haspopup="menu" onclick={menuHere} />
 										</div>
 										{#if emoji}<button type="button" class="reacted" aria-label="Quitar {emoji}" title="Quitar" in:fly={{ y: 6, ...eased(220) }} onclick={() => desk.react(one.id, emoji)}>{emoji}</button>{/if}
 									</div>
@@ -327,7 +334,7 @@
 					<p class="day none">{room.name ? 'Cuéntales qué hay que resolver. Contestan todos, o solo a quien nombres con @.' : `Pregúntale o pídele algo a ${title}. Ya sabe cómo va tu canal.`}</p>
 				{/each}
 				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face who={lately!.bot} size={15} />{desk.nameOf(lately!.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
-				{:else if now}<p class="day typing" role="status"><Face who={lately!.bot} size={20} live />{room.name ? `${desk.nameOf(lately!.bot)}: ` : ''}{lately!.words}…</p>{/if}
+				{:else if now && (!asked || room.name)}<p class="day typing" role="status"><Face who={lately!.bot} size={20} live />{room.name ? `${desk.nameOf(lately!.bot)}: ` : ''}{lately!.words}{asked ? '' : '…'}</p>{/if}
 				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}{#if desk.unanswered(room.id)}<Button size="small" look="bordered" label="Reintentar" onclick={() => void desk.retry(room.id)} />{/if}<Button size="small" label="Abrir en botzcore" onclick={() => home()} />{/snippet}</Notice>{/if}
 				{#if asks.length && !now && !trouble}<div class="quick">{#each asks as one (one)}<button type="button" class="chip" onclick={() => send(one)}>{one}</button>{/each}</div>{/if}
 			</div>
@@ -341,7 +348,7 @@
 			<footer>
 			<Buddies {room} {presence} />
 			<div class="chat-entry">
-			<Input bind:this={input} {presence} bind:text bind:field bind:caret files={shownFiles} onattach={attach} ondetach={detach} onretry={(key) => { const one = files.find((it) => it.key === key); if (one) void put(key, one.file); }} onkey={(event) => menu?.key(event) ?? false} busy={!!now} longest={20000} faces={(id) => desk.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : coming ? 'Espera a que se adjunte.' : undefined} placeholder={room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
+			<Input bind:this={input} {presence} bind:text bind:field bind:caret files={shownFiles} onattach={attach} ondetach={detach} onretry={(key) => { const one = files.find((it) => it.key === key); if (one) void put(key, one.file); }} onkey={(event) => menu?.key(event) ?? false} busy={!!now && !asked} longest={20000} faces={(id) => desk.bot(id)} {face} onsend={enter} unable={!able ? 'Este bot ya no está en botzcore.' : coming ? 'Espera a que se adjunte.' : undefined} placeholder={asked ? `Contéstale a ${desk.nameOf(asked.bot)}…` : room.name ? 'Escríbele al grupo, o a uno con @…' : `Escríbele a ${title}…`} />
 			<HoldNote empty={able && !calling && !now && !text.trim() && !files.length} onnote={sound} />
 			</div>
 			</footer>

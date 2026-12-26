@@ -1,3 +1,4 @@
+import { alone, pendingIn } from '../shell/asked';
 import { heart } from '../shell/heart.svelte';
 import { motor, Refused } from '../shell/motor.svelte';
 import { pause } from '../shell/pace';
@@ -191,10 +192,17 @@ class Errands {
 		const ended = heart.talkIn(bot, session)?.ended ?? 0;
 		const before = heart.talkIn(bot, session)?.spoken.length ?? 0;
 		await heart.say(bot, session, text);
+		let told = '';
 		for (const until = Date.now() + 8 * 60_000; Date.now() < until; await pause(250)) {
 			this.#alive();
 			const talk = heart.talkIn(bot, session);
 			if (!talk) throw new Error('La conversación con el bot se cerró.');
+			// Aquí no hay nadie que le conteste: que siga con lo que sabe.
+			const open = pendingIn(talk);
+			if (open && open.id !== told) {
+				told = open.id;
+				await heart.guide(bot, session, open, alone).catch(() => undefined);
+			}
 			if (talk.ended <= ended || talk.replying !== undefined) continue;
 			if (talk.why) throw new Error(talk.why);
 			return talk.spoken.slice(before).filter((one) => one.by === 'bot').map((one) => one.text).join('\n');

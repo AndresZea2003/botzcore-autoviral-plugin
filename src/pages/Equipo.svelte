@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ago, Blank, Button, Segments, Select } from '@botzcore/ui';
+	import { ago, Blank, Button, Segments, Select, ToolButton } from '@botzcore/ui';
 	import { eased } from '@botzcore/ui/look';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import X from '@lucide/svelte/icons/x';
@@ -78,14 +78,14 @@
 									<Faces {room} size={48} />
 									<span class="what"><span class="top"><span class="name cut">{titleOf(room)}</span></span><span class="under"><span class="last cut">Duró {clock(one.call!)}. {ago(one.at, Date.now())}</span></span></span>
 								</a>
-								<button type="button" class="tool" aria-label="Llamar a {titleOf(room)}" title="Llamar" onclick={() => ring(room.id)}><Phone size={18} strokeWidth={1.75} /></button>
+								<ToolButton label="Llamar a {titleOf(room)}" title="Llamar" onclick={() => ring(room.id)}><Phone size={18} strokeWidth={1.75} /></ToolButton>
 							</li>
 						{/each}
 						<li class="whom quiet">{calls.length ? 'Llamar a' : 'Aún no has llamado a nadie. Elige con quién hablar.'}</li>
 						{#each desk.rooms as room (room.id)}
 							<li class="was">
 								<a href={at(`/equipo?con=${room.id}`)}><Faces {room} size={40} /><span class="what"><span class="top"><span class="name cut">{titleOf(room)}</span></span><span class="under"><span class="last cut">{room.name ? new Intl.ListFormat('es').format(room.bots.map(desk.nameOf)) : desk.bot(room.id)?.does}</span></span></span></a>
-								<button type="button" class="tool" aria-label="Llamar a {titleOf(room)}" title="Llamar" onclick={() => ring(room.id)}><Phone size={18} strokeWidth={1.75} /></button>
+								<ToolButton label="Llamar a {titleOf(room)}" title="Llamar" onclick={() => ring(room.id)}><Phone size={18} strokeWidth={1.75} /></ToolButton>
 							</li>
 						{/each}
 					</ul>
@@ -100,7 +100,7 @@
 								<span class="what">
 									<span class="top"><span class="name cut">{titleOf(room)}</span>{#if last}<time datetime={new Date(last.at).toISOString()}>{ago(last.at, Date.now()).replace('hace ', '')}</time>{/if}</span>
 									<span class="under">
-										<span class="last cut">{now ? `${room.name ? `${desk.nameOf(now.bot)}: ` : ''}${now.words}…` : last ? `${(room.name || last.by === 'yo') && !last.call ? `${desk.nameOf(last.by)}: ` : ''}${lineOf(last)}` : desk.bot(room.id)?.does || 'Sin mensajes'}</span>
+										<span class="last cut">{now ? `${room.name ? `${desk.nameOf(now.bot)}: ` : ''}${now.words}${now.mood === 'waiting' ? '' : '…'}` : last ? `${(room.name || last.by === 'yo') && !last.call ? `${desk.nameOf(last.by)}: ` : ''}${lineOf(last)}` : desk.bot(room.id)?.does || 'Sin mensajes'}</span>
 										{#if room.unread}<span class="many figures" title="Sin leer">{room.unread}</span>{/if}
 									</span>
 								</span>
@@ -122,7 +122,7 @@
 								<Select value={screen!.id} options={desk.bots.filter((one) => kept!.bots.includes(one.id)).map((one) => ({ value: one.id, label: `Pantalla de ${one.name}` }))} label="Qué pantalla se ve" onchange={see} />
 							{:else}<h2 class="part-title cut">Pantalla de {screen!.name}</h2>{/if}
 							<span class="gap"></span>
-							{#if beside}<button type="button" class="tool" aria-label="Cerrar la pantalla" title="Cerrar la pantalla" onclick={() => see()}><X size={17} strokeWidth={1.75} /></button>{/if}
+							{#if beside}<ToolButton label="Cerrar la pantalla" icon={X} onclick={() => see()} />{/if}
 						</header>
 						{#key screen!.id}<Drive bot={screen!} room={kept!.id} />{/key}
 					</div></div>
@@ -149,7 +149,7 @@
 			flex: 1;
 			min-width: 0;
 		}
-		& > .tool {
+		& > :global(.tool) {
 			flex: none;
 			width: 2.5rem;
 			height: 2.5rem;

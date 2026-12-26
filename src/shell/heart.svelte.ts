@@ -1,3 +1,4 @@
+import { trailOf, type Pending, type Report, type Trail } from './asked';
 import { looksOwed, previewOf, type AccountPasskey, type AccountSession } from '@botzcore/ui';
 import { SvelteMap } from 'svelte/reactivity';
 import { pause } from './pace';
@@ -33,6 +34,8 @@ export type Talk = {
 	read: boolean;
 	/** Lo que lleva contestado, mientras contesta. */
 	replying?: string;
+	/** Lo que preguntó a mitad de cada respuesta, y lo que se le contestó. */
+	trail?: Trail;
 	/** Por qué no contestó la última vez, en palabras de la persona. */
 	why?: string;
 	/** Cuántas veces ha acabado de contestar desde que se le oye. */
@@ -47,7 +50,8 @@ export type Power = 'on' | 'off' | 'none' | { why: string };
 type Told =
 	| { tell: 'sessions'; bot: string; sessions: Session[] }
 	| { tell: 'begun'; session: Session }
-	| { tell: 'chat'; bot: string; session: string; spoken: Said[]; replying: string | null }
+	| { tell: 'chat'; bot: string; session: string; spoken: Said[]; replying: string | null; activities?: Record<string, Report>; live_activity?: Report | null }
+	| { tell: 'mind.report'; bot: string; session: string; report: Report }
 	| { tell: 'said'; bot: string; session: string; spoken: Said }
 	| { tell: 'replying'; bot: string; session: string; text: string }
 	| { tell: 'replied'; bot: string; session: string; why: string | null };
@@ -126,6 +130,10 @@ export function words(why: string): string {
 		mute: 'El bot no dio respuesta. Inténtalo de nuevo.',
 		offline: 'La máquina de este bot no contesta.',
 		busy: 'Aún está respondiendo: espera a que termine, o páralo.',
+		updating: 'botzcore se está actualizando. Inténtalo en un momento.',
+		provideroffline: 'No se pudo conectar con el proveedor de IA. Revisa tu internet e inténtalo de nuevo.',
+		moving: 'La máquina de este bot está cambiando. Inténtalo en un momento.',
+		preparing: 'La máquina de este bot se está preparando. Inténtalo en un momento.',
 		unsaid: 'Es demasiado largo para decirlo de una vez.',
 		unnamed: 'Ponle un nombre, no muy largo.',
 		missing: 'Eso ya no está en botzcore.',
@@ -293,14 +301,18 @@ class Heart {
 			if (talk) talk.read = true;
 			return;
 		}
-		if (!['chat', 'said', 'replying', 'replied'].includes(told.tell)) return;
+		if (!['chat', 'said', 'replying', 'replied', 'mind.report'].includes(told.tell)) return;
 		const talk = this.#talks.get(key(told.bot, told.session));
 		if (!talk) return;
-		if (told.tell === 'chat') Object.assign(talk, { spoken: told.spoken.map(said), read: true, replying: told.replying ?? undefined, ended: talk.ended + (told.replying == null ? 1 : 0) });
+		// Lo último que se le dijo, si se quedó sin respuesta: el motivo va con ese turno, y al recargar es lo único que lo cuenta.
+		const tip = told.tell === 'chat' && told.replying == null ? told.spoken.at(-1) : undefined;
+		const lost = tip?.by === 'person' && told.tell === 'chat' && told.activities ? (told.activities[tip.id] ? told.activities[tip.id]!.failure : 'mute') : undefined;
+		if (told.tell === 'chat') Object.assign(talk, { why: lost ? words(lost) : undefined, spoken: told.spoken.map(said), read: true, replying: told.replying ?? undefined, trail: trailOf(told.activities, told.live_activity), ended: talk.ended + (told.replying == null ? 1 : 0) });
 		if (told.tell === 'said') {
 			if (!talk.spoken.some(({ id }) => id === told.spoken.id)) talk.spoken.push(said(told.spoken));
 			talk.why = undefined;
 		}
+		if (told.tell === 'mind.report' && told.report.dialogue?.entries.length) talk.trail = { ...talk.trail, ...trailOf(undefined, told.report) };
 		if (told.tell === 'replying') talk.replying = told.text;
 		if (told.tell === 'replied') Object.assign(talk, { replying: undefined, ended: talk.ended + 1, why: told.why ? words(told.why) : undefined });
 	}
@@ -380,6 +392,13 @@ class Heart {
 		const talk = this.#talks.get(key(bot, session));
 		if (talk) talk.why = undefined;
 		return this.#do({ ask: 'chat.say', bot, session, text, ...(files.length && { files }) });
+	}
+	/** Le contesta a lo que preguntó, y sigue con lo que estaba. */
+	async guide(bot: string, session: string, { turn, id }: Pending, text: string) {
+		const engine = this.#engine;
+		if (engine?.link !== 'open') throw new Error(words('away'));
+		const refused = await engine.ask({ ask: 'chat.guide', bot, session, turn, question: id, text });
+		if (refused) throw new Error(refused === 'busy' ? 'Esa pregunta ya se respondió, o ya no la espera.' : words(refused));
 	}
 	/** Que conteste a lo último que se le dijo, sin decirlo otra vez. Si ya no es lo último, o no se le puede pedir, se le dice de nuevo. */
 	async retry(bot: string, session: string) {
