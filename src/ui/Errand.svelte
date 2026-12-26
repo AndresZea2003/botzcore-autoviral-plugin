@@ -16,14 +16,17 @@
 	// con qué texto, y no sale hasta que la persona diga que sí.
 	const sight = new Seeing();
 	let seeing = $state(false);
-	const now = $derived(errands.now);
+	const on = $derived(errands.now);
+	/** Al acabar se sigue viendo cuál era, hasta que se va del todo. */
+	let was: typeof on;
+	const now = $derived((was = on ?? was));
 	const asked = $derived(errands.asked);
 	const words = $derived(
 		!now ? '' : asked ? 'Espera tu visto bueno' : now.phase === 'tuyo' || sight.mine ? 'Lo llevas tú' : now.phase === 'entrando' ? `Abriendo ${now.net}…` : now.phase === 'pensando' ? 'Leyendo la página…' : 'Moviéndose por la página…'
 	);
 </script>
 
-{#if now}
+{#if on && now}
 	<section class="sheet" aria-label="Encargo en {now.net}" transition:slide={eased(240)}>
 		<header>
 			<span class="who"><Face who={now.bot} size={40} live={!asked} /><span class="from"><NetMark net={now.net} size={18} /></span></span>

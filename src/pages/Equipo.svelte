@@ -32,6 +32,10 @@
 	const open = $derived(chosen ?? (both && con === null ? desk.rooms[0] : undefined));
 	/** El bot cuya pantalla se ve al lado del chat: uno de los que están en él. Donde no caben los dos, solo la pantalla. */
 	const seen = $derived(desk.bots.find((one) => one.id === page.url.searchParams.get('ver') && open?.bots.includes(one.id)));
+	/** Mientras se va, lo de antes: a lo que se desliza hacia fuera aún le preguntan por ello. */
+	let [wasOpen, wasSeen]: [typeof open, typeof seen] = [undefined, undefined];
+	const kept = $derived((wasOpen = open ?? wasOpen));
+	const screen = $derived((wasSeen = seen ?? wasSeen));
 	const beside = $derived(width >= 760);
 	/** La pantalla se expande desde la derecha mientras la lista se va por la izquierda; donde no caben los dos, se desliza sobre el chat. */
 	const expand = (_: Element) => ({
@@ -101,26 +105,26 @@
 									</span>
 								</span>
 							</a>
-							{#if now}<InkRim bot={now.bot} mood={now.mood} />{/if}
+							{#if now}<InkRim {now} />{/if}
 						</li>
 					{/each}
 				</ul>
 				{/if}
 			</div>
 			{#if open}
-				<div class={['open', { narrow: seen && beside }]} inert={!!seen && !beside} transition:slide={shell.phone.current}>{#key open.id}<RoomView room={open} watching={!!seen} onedit={() => (editing = true)} />{/key}</div>
+				<div class={['open', { narrow: seen && beside }]} inert={!!seen && !beside} transition:slide={shell.phone.current}>{#key kept!.id}<RoomView room={kept!} watching={!!seen} onedit={() => (editing = true)} />{/key}</div>
 				{#if seen}
 					<div class={['seen', { over: !beside }]} transition:expand><div class="whole">
 						<header>
 							{#if !beside}<Button size="small" icon={ChevronLeft} label="Chat" onclick={() => see()} />{/if}
-							<Face who={seen.id} size={28} live />
-							{#if open.bots.length > 1}
-								<Select value={seen.id} options={desk.bots.filter((one) => open.bots.includes(one.id)).map((one) => ({ value: one.id, label: `Pantalla de ${one.name}` }))} label="Qué pantalla se ve" onchange={see} />
-							{:else}<h2 class="part-title cut">Pantalla de {seen.name}</h2>{/if}
+							<Face who={screen!.id} size={28} live />
+							{#if kept!.bots.length > 1}
+								<Select value={screen!.id} options={desk.bots.filter((one) => kept!.bots.includes(one.id)).map((one) => ({ value: one.id, label: `Pantalla de ${one.name}` }))} label="Qué pantalla se ve" onchange={see} />
+							{:else}<h2 class="part-title cut">Pantalla de {screen!.name}</h2>{/if}
 							<span class="gap"></span>
 							{#if beside}<button type="button" class="tool" aria-label="Cerrar la pantalla" title="Cerrar la pantalla" onclick={() => see()}><X size={17} strokeWidth={1.75} /></button>{/if}
 						</header>
-						{#key seen.id}<Drive bot={seen} room={open.id} />{/key}
+						{#key screen!.id}<Drive bot={screen!} room={kept!.id} />{/key}
 					</div></div>
 				{/if}
 			{:else if both}

@@ -39,6 +39,9 @@
 	});
 	const some = new Few(() => listed, 30);
 	const open = $derived(chosen ? chosen : both ? listed[0] : undefined);
+	/** Mientras se va, lo de antes: a lo que se desliza hacia fuera aún le preguntan por ello. */
+	let was: typeof open;
+	const kept = $derived((was = open ?? was));
 	const ways = $derived(groups(desk).find((one) => one.name === 'Publicar')!.ways);
 	const bring = () => send({ ask: asks[0].ask });
 </script>
@@ -79,7 +82,7 @@
 				</ul>
 			</div>
 			{#if open}
-				<div class="open" transition:slide={shell.phone.current}>{#key open.id}<CommentView comment={open} />{/key}</div>
+				<div class="open" transition:slide={shell.phone.current}>{#key kept!.id}<CommentView comment={kept!} />{/key}</div>
 			{:else if both}
 				<div class="open nothing"><Blank title="Nada por contestar">Trae un comentario y lo verás aquí.</Blank></div>
 			{/if}

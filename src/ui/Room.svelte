@@ -61,6 +61,9 @@
 	/** Lo que se le puede pedir con un toque: lo de su oficio. */
 	const asks = $derived(craftOf(bot)?.asks ?? []);
 	const now = $derived(desk.doingIn(room.id));
+	/** Quién fue el último que hizo algo: al acabar, lo que lo cuenta aún se está quitando. */
+	let was: typeof now;
+	const lately = $derived((was = now ?? was));
 	const writing = $derived(desk.writingOf(room.id));
 	const trouble = $derived(desk.troubleOf(room.id));
 
@@ -323,8 +326,8 @@
 				{:else}
 					<p class="day none">{room.name ? 'Cuéntales qué hay que resolver. Contestan todos, o solo a quien nombres con @.' : `Pregúntale o pídele algo a ${title}. Ya sabe cómo va tu canal.`}</p>
 				{/each}
-				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face who={now.bot} size={15} />{desk.nameOf(now.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
-				{:else if now}<p class="day typing" role="status"><Face who={now.bot} size={20} live />{room.name ? `${desk.nameOf(now.bot)}: ` : ''}{now.words}…</p>{/if}
+				{#if writing}<div class="run"><div class="line"><div class="bubble tail">{#if room.name && now}<p class="bot"><Face who={lately!.bot} size={15} />{desk.nameOf(lately!.bot)}</p>{/if}<div class="words rich"><Markdown text={called(writing)} growing /></div></div></div></div>
+				{:else if now}<p class="day typing" role="status"><Face who={lately!.bot} size={20} live />{room.name ? `${desk.nameOf(lately!.bot)}: ` : ''}{lately!.words}…</p>{/if}
 				{#if trouble && !now}<Notice tone="warn">{trouble}{#snippet actions()}{#if desk.unanswered(room.id)}<Button size="small" look="bordered" label="Reintentar" onclick={() => void desk.retry(room.id)} />{/if}<Button size="small" label="Abrir en botzcore" onclick={() => home()} />{/snippet}</Notice>{/if}
 				{#if asks.length && !now && !trouble}<div class="quick">{#each asks as one (one)}<button type="button" class="chip" onclick={() => send(one)}>{one}</button>{/each}</div>{/if}
 			</div>
