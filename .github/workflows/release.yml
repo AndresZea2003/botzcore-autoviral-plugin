@@ -1,5 +1,6 @@
-# Publica el plugin: con una etiqueta v<versión>, compila su parte de página, la empaqueta como la lee botzcore y la deja en el release
-# de esa etiqueta. Su enlace es el de este repositorio: quien lo lee, lee su último release. No tiene programa propio (engine/).
+# Publica el plugin: con una etiqueta v<versión>, compila su programa (engine/) para cada sistema en que corre botzcore y su parte de página,
+# lo empaqueta como lo lee botzcore y lo deja en el release de esa etiqueta. Su enlace es el de este repositorio: quien lo lee, lee su
+# último release.
 name: Release
 
 on:
@@ -10,18 +11,60 @@ permissions:
   contents: write
 
 jobs:
+  engine:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          # Con musl no depende del sistema en que se compiló: vale en cualquier Linux, también en WSL.
+          - { name: linux-x64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, ext: '' }
+          - { name: darwin-arm64, os: macos-latest, target: aarch64-apple-darwin, ext: '' }
+          - { name: darwin-x64, os: macos-latest, target: x86_64-apple-darwin, ext: '' }
+          - { name: win32-x64, os: windows-latest, target: x86_64-pc-windows-msvc, ext: '.exe' }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - name: musl
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        run: |
+          cargo test --manifest-path engine/Cargo.toml --target ${{ matrix.target }}
+          cargo build --release --manifest-path engine/Cargo.toml --target ${{ matrix.target }}
+          mkdir -p engines
+          cp engine/target/${{ matrix.target }}/release/engine${{ matrix.ext }} engines/engine-${{ matrix.name }}
+      # Sin firma de nadie, que es lo que un Mac pide antes de abrir un programa.
+      - name: Sign
+        if: runner.os == 'macOS'
+        run: codesign --force --sign - engines/engine-${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.name }}
+          path: engines/*
+          if-no-files-found: error
+
   release:
+    needs: engine
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          path: engines
+          merge-multiple: true
       - name: Pack
         run: |
           version="$(jq -r .version plugin.json)"
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "La etiqueta $GITHUB_REF_NAME no es la versión de plugin.json ($version)."; exit 1; }
           bun run check
-          bun run pack
+          bunx botzcore plugin pack --engines engines
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

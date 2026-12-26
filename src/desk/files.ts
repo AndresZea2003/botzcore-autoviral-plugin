@@ -43,10 +43,10 @@ export function urlOf(src: string | undefined): string | undefined {
 	}
 	return had;
 }
-/** Quita las que ya no están en ninguna portada. Solo las de hace más de un día: algo que se acaba de deshacer puede volver. */
+/** Quita las que ya no están en ninguna portada ni idea. Solo las de hace más de un día: algo que se acaba de deshacer puede volver. */
 export async function sweep() {
 	if (!kept.near) return;
-	const said = JSON.stringify([desk.data.pieces, desk.data.proposals]);
+	const said = JSON.stringify([desk.data.pieces, desk.data.proposals, desk.data.ideas]);
 	const loose = desk.data.photos.filter((one) => Date.now() - one.at > 86_400_000 && !said.includes(one.id));
 	for (const { id } of loose) await kept.dropPhoto(id);
 	if (loose.length) desk.data.photos = desk.data.photos.filter((one) => !loose.includes(one));

@@ -1,5 +1,5 @@
 import { lookOf, mentionPartsOf } from '@botzcore/ui';
-import { groupName, heart, type Attached, type Talk } from '../shell/heart.svelte';
+import { groupName, heart, type Attached, type Said, type Talk } from '../shell/heart.svelte';
 import { kept } from '../shell/kept.svelte';
 import { merge } from '../shell/merge';
 import { places } from '../shell/places.svelte';
@@ -10,7 +10,8 @@ import { brief, daysTo, due as dueOn, moment, times } from './said';
 import { blank, deedOf, stageName, type About, type Action, type Beat, type Bot, type Called, type Comment, type Cover, type Craft, type Data, type Deed, type Doing, type Group, type Happening, type Idea, type Line, type Member, type Net, type Owner, type Permit, type Piece, type Post, type Proposal, type Recipe, type Room, type Stage, type Stats, type Task, type Trigger, type Version } from './types';
 
 // Lo que se sabe del canal y lo que se puede hacer con ello. Se guarda en botzcore (shell/kept), y los bots y lo que se habla con ellos son
-// los de botzcore (shell/heart). Nada de lo que hay aquí sale a una red: publicar y contestar lo hace la persona, y aquí lo anota.
+// los de botzcore (shell/heart). Nada de esto sale solo a una red: publicar y contestar
+// lo hace la persona, y aquí lo anota, o se lo encarga a un bot (desk/errands), que llega hasta donde ella eligió.
 
 const fresh = (): string => crypto.randomUUID();
 /** Agrupa por algo, para no recorrer la lista entera cada vez que se pregunta por uno. */
@@ -37,11 +38,13 @@ const keptOf = (posts: Post[]) => {
 	return all.length ? all.reduce((sum, one) => sum + one.stats!.kept!, 0) / all.length : undefined;
 };
 /** Lo que hizo un bot por su cuenta, en una línea. */
-const didOf: Record<Proposal['does'], string> = { publicar: 'programó una pieza', responder: 'preparó una respuesta', guion: 'escribió un guion', textos: 'escribió los textos', portada: 'cambió una portada', plan: 'hizo un plan', idea: 'guardó una idea', mover: 'movió una pieza', tarea: 'te dejó una tarea', marca: 'añadió una regla a tu marca' };
+const didOf: Record<Proposal['does'], string> = { publicar: 'programó una pieza', responder: 'preparó una respuesta', guion: 'escribió un guion', textos: 'escribió los textos', portada: 'cambió una portada', plan: 'hizo un plan', idea: 'guardó una idea', mover: 'movió una pieza', tarea: 'te dejó una tarea', marca: 'añadió una regla a tu marca', red: 'empezó un encargo en tus redes' };
 const linesOf = (rules: string) => rules.split('\n').map((one) => one.trim()).filter(Boolean);
 
 /** Lo que un bot ofrece en el Estudio para una pieza: se usa, o se deja. */
 export type Hint = { bot: string; asked: string; words: string } & ({ kind: 'ganchos'; hooks: string[] } | { kind: 'guion'; script: Beat[]; hook?: string } | { kind: 'textos'; versions: Version[] } | { kind: 'portadas'; covers: Cover[] } | { kind: 'dicho' });
+/** Lo que un bot dijo y tiene que ver con archivos: se atiende aparte, en desk/shelf. `handed`, cuántas veces seguidas se le han mandado. */
+export type Brought = { bot: string; room: string; session: string; said: Said; handed: number } & Pick<ReturnType<typeof offered>, 'looks' | 'saves' | 'pictures'>;
 /** Cómo le fue a una pieza, sumando sus redes; `times` es cuántas veces lo normal del canal. */
 export type Outcome = { piece: Piece; posts: Post[]; views: number; saves: number; follows: number; kept?: number; at: number; times: number };
 
@@ -61,6 +64,10 @@ class Desk {
 	unsaved = $state<'away' | 'full'>();
 	/** La hora, para lo que depende de ella: se pone al día cada poco. */
 	now = $state(Date.now());
+	/** Quién trae y guarda los archivos de los bots (desk/shelf). */
+	bringer?: (it: Brought) => void;
+	/** Quién lleva los encargos en las redes (desk/errands): cómo se empieza uno, y si hay alguno en marcha. */
+	sender?: { start(what: { net: Net; bot: string; ask: string }): void; busy(): boolean };
 	/** Lo último que se hizo y cómo estaba todo antes, para poder deshacerlo. */
 	last = $state.raw<{ said: string; before: Data }>();
 
@@ -125,7 +132,7 @@ class Desk {
 	}
 	/** Si irse cortaría algo que se lleva desde esta página: una llamada, la vuelta de un grupo o lo que se pide en el Estudio. */
 	get engaged(): boolean {
-		return !!this.voicing || !!this.helping || this.data.groups.some((one) => !!this.doingIn(one.id));
+		return !!this.voicing || !!this.helping || !!this.sender?.busy() || this.data.groups.some((one) => !!this.doingIn(one.id));
 	}
 	/** Antes de pasar a otro proyecto: lo guarda todo y deja de escribir aquí. Falla si algo no se pudo guardar ni dejar en este equipo. */
 	async part(): Promise<void> {
@@ -389,7 +396,7 @@ class Desk {
 	}
 	/** Lo que ya tenía que haber salido: publicarlo es de la persona, que dice cuándo lo hizo. */
 	readonly overdue = $derived(this.coming.filter((one) => one.at <= this.now));
-	published(id: string) {
+	published(id: string, by: Owner = 'yo') {
 		const one = this.post(id);
 		if (!one || one.done) return;
 		const piece = this.piece(one.piece);
@@ -397,7 +404,7 @@ class Desk {
 			one.done = true;
 			if (one.at > Date.now()) one.at = Date.now();
 			if (piece && !this.data.posts.some((it) => it.piece === piece.id && !it.done)) piece.out = true;
-			this.#log('yo', `Publicó «${piece?.title ?? 'una pieza'}» en ${one.net}.`, one.piece);
+			this.#log(by, `Publicó «${piece?.title ?? 'una pieza'}» en ${one.net}.`, one.piece);
 		});
 	}
 	/** Las cifras de una publicación, como las lee la persona en su red. Ninguna, y se quitan. */
@@ -435,6 +442,16 @@ class Desk {
 		this.data.ideas.push(made);
 		return made.id;
 	}
+	/** De quién es una imagen: de una idea guardada, o de una que aún se propone. */
+	#idea(id: string): Pick<Idea, 'title' | 'cover'> | undefined {
+		const offer = this.data.proposals.find((one) => one.id === id);
+		return this.idea(id) ?? (offer?.does === 'idea' ? offer.idea : undefined);
+	}
+	pictured = (id: string) => !!this.#idea(id)?.cover?.photo;
+	picture(id: string, photo: string) {
+		const one = this.#idea(id);
+		if (one) one.cover = { ...(one.cover ?? { words: '', ink: 'noche', motif: 'nada' }), photo };
+	}
 	forget(id: string) {
 		const one = this.idea(id);
 		if (one) this.#act(`Se quitó «${one.title}»`, () => (this.data.ideas = this.data.ideas.filter((other) => other.id !== id)));
@@ -444,7 +461,7 @@ class Desk {
 		const one = this.idea(id);
 		if (!one) return;
 		const nets: Net[] = one.net ? [one.net] : ['TikTok', 'Instagram'];
-		const piece = this.start({ title: one.title, hook: one.hook ?? '', note: one.why, versions: nets.map((net) => ({ net, text: '', tags: this.data.kit.tags[0]?.tags.slice() ?? [] })) });
+		const piece = this.start({ title: one.title, hook: one.hook ?? '', note: one.why, ...(one.cover && { cover: $state.snapshot(one.cover) }), versions: nets.map((net) => ({ net, text: '', tags: this.data.kit.tags[0]?.tags.slice() ?? [] })) });
 		this.data.ideas = this.data.ideas.filter((other) => other.id !== id);
 		return piece;
 	}
@@ -466,6 +483,11 @@ class Desk {
 		const one = this.comment(id);
 		if (one) this.#act('Respuesta copiada: pégala en la red', () => this.#answerTo(one, 'yo', text));
 	}
+	/** Un bot la dejó en la red, y se vio salir. */
+	answered(id: string, by: Owner, text: string) {
+		const one = this.comment(id);
+		if (one) this.#answerTo(one, by, text);
+	}
 	settle(id: string, done: boolean) {
 		const one = this.comment(id);
 		if (one) this.#act(done ? 'Comentario atendido' : 'Vuelve a los pendientes', () => (one.done = done));
@@ -483,7 +505,7 @@ class Desk {
 		const one = this.comment(id);
 		if (one) this.#act('Guardada en Ideas', () => void this.jot({ title: one.text.length > 80 ? `${one.text.slice(0, 77)}…` : one.text, why: `Lo escribió ${one.who} en ${one.net}.`, net: one.net }));
 	}
-	/** Un comentario que la persona trae de una red. Su id. */
+	/** Un comentario que se trae de una red. Su id. */
 	receive(what: Pick<Comment, 'net' | 'who' | 'text' | 'kind'> & Partial<Comment>): string {
 		const one: Comment = { answers: [], ...what, id: fresh(), at: Date.now() };
 		this.data.comments.push(one);
@@ -533,6 +555,12 @@ class Desk {
 	approve(id: string) {
 		const one = this.data.proposals.find((one) => one.id === id);
 		if (!one) return;
+		// Un encargo que ya empezó no se deshace: se para.
+		if (one.does === 'red') {
+			this.#carry(one);
+			this.data.proposals = this.data.proposals.filter((other) => other.id !== id);
+			return;
+		}
 		this.#act(`Aprobaste lo de ${this.nameOf(one.bot)}`, () => {
 			this.#carry(one);
 			this.data.proposals = this.data.proposals.filter((other) => other.id !== id);
@@ -576,6 +604,7 @@ class Desk {
 			this.jot({ ...one.idea, by: one.bot, id: one.id });
 			this.#log(one.bot, `Guardó una idea: «${one.idea.title}».`);
 		}
+		if (one.does === 'red') this.sender?.start({ net: one.net, bot: one.bot, ask: one.ask });
 		if (one.does === 'mover' && piece) this.#put(piece, one.to, one.bot);
 		if (one.does === 'tarea') this.addTask(one.task, one.due, one.piece, one.id);
 		if (one.does === 'marca' && !this.data.kit.voice.includes(one.rule)) this.data.kit.voice.push(one.rule);
@@ -708,7 +737,7 @@ class Desk {
 			if (it.by === 'person') {
 				const { text, mark } = heardFrom(it.text);
 				spoken = !!mark.spoken;
-				const line: Line = { ...base, id: mark.turn ?? it.id, by: 'yo', text: mark.note ? unheard : text, ...(mark.note && { note: true }), ...(mark.about && { about: mark.about }), ...(mark.auto && { auto: true }), ...(spoken && { spoken }) };
+				const line: Line = { ...base, id: mark.turn ?? it.id, by: 'yo', text: mark.note ? unheard : text, ...(mark.note && { note: true }), ...(mark.about && { about: mark.about }), ...(mark.auto && { auto: true }), ...(mark.handed && { handed: true }), ...(spoken && { spoken }) };
 				note = mark.note ? line : undefined;
 				return [line];
 			}
@@ -813,6 +842,8 @@ class Desk {
 		if (this.group(id)) return this.#round(id, words, mark, files);
 		return this.#tell(id, id, words, mark, files, this.#liked(this.room(id)?.said ?? []));
 	}
+	/** Le da a un bot los archivos que pidió de la carpeta de recursos, en la conversación en que lo hizo. */
+	serve = (bot: string, room: string, text: string, files: Attached[], handed: number) => this.#tell(bot, room, text, { handed }, files);
 	/** Cuál es la última vuelta de cada grupo: al empezar otra, o al pararlo, la de antes no sigue. */
 	#rounds: Record<string, number> = {};
 	/**
@@ -899,16 +930,19 @@ class Desk {
 			const core = heart.bot(one.id);
 			if (core && core.name !== one.name) one.name = core.name;
 			// Lo de todas sus conversaciones a la vez: hasta dónde se ha atendido es una sola cuenta.
-			const talks = [this.talkOf(one.id), ...this.data.groups.filter((it) => it.bots.includes(one.id)).map((it) => this.talkOf(one.id, it.id))].filter((it) => it !== undefined);
-			if (!talks.length || talks.some((it) => !it.read)) continue;
+			const talks = [one.id, ...this.data.groups.filter((it) => it.bots.includes(one.id)).map((it) => it.id)].flatMap((room) => {
+				const talk = this.talkOf(one.id, room);
+				return talk ? [{ room, talk }] : [];
+			});
+			if (!talks.length || talks.some((it) => !it.talk.read)) continue;
 			const since = one.heard ?? 0;
-			for (const talk of talks) this.#attend(one, talk, since);
+			for (const { room, talk } of talks) this.#attend(one, room, talk, since);
 		}
 		const now = this.helping;
 		if (now && !this.#waits(now.bot)) this.helping = undefined;
 	}
 
-	#attend(one: Member, talk: Talk, since: number) {
+	#attend(one: Member, room: string, talk: Talk, since: number) {
 		let mark: Mark = {};
 		let asked = '';
 		for (const said of talk.spoken) {
@@ -919,12 +953,19 @@ class Desk {
 			if (said.at <= since) continue;
 			one.heard = Math.max(one.heard ?? 0, said.at);
 			const focus = mark.studio ?? (mark.about?.kind === 'pieza' ? mark.about.id : undefined);
-			const { hooks, proposals } = offered(said.text, { id: said.id, bot: one.id, at: said.at }, this.data, focus);
+			const { hooks, proposals, looks, saves, pictures, covers } = offered(said.text, { id: said.id, bot: one.id, at: said.at }, this.data, focus);
 			const here = mark.studio && this.helping?.bot === one.id && this.helping.piece === mark.studio;
 			const hinted = here ? this.#hint(mark.studio!, { bot: one.id, asked, words: wantsScreen(said.text) ? `${plainly(said.text)} Actívasela en su chat.`.trim() : plainly(said.text) || 'Mira a ver qué te parece.' }, hooks, proposals) : undefined;
 			// Lo que se le pidió en el estudio y se ve allí, ya está leído.
 			if (here && !wantsScreen(said.text)) one.seen = Math.max(one.seen ?? 0, said.at);
 			for (const it of proposals) if (it !== hinted) this.offer(it);
+			for (const it of covers) {
+				const idea = this.idea(it.idea);
+				if (idea) idea.cover = it.cover;
+			}
+			// Mirar una y otra vez sin acabar no lleva a nada: a la tercera seguida, ya no.
+			const more = (mark.handed ?? 0) < 3 ? looks : [];
+			if (more.length || saves.length || pictures.length) this.bringer?.({ bot: one.id, room, session: talk.session, said, handed: mark.handed ?? 0, looks: more, saves, pictures });
 		}
 	}
 

@@ -6,6 +6,8 @@
 	import { daysTo, moment, plural, today } from '../desk/said';
 	import { stageName, type Proposal as Asked } from '../desk/types';
 	import Agenda from '../ui/Agenda.svelte';
+	import { errands } from '../desk/errands.svelte';
+	import Errand from '../ui/Errand.svelte';
 	import Due from '../ui/Due.svelte';
 	import Cover from '../ui/Cover.svelte';
 	import Face from '../ui/Face.svelte';
@@ -50,12 +52,14 @@
 		: one.does === 'mover' ? `Pasar «${pieceOf(one) ?? 'una pieza'}» a ${stageName(one.to)}`
 		: one.does === 'portada' ? `Miniatura de «${pieceOf(one) ?? 'una pieza'}»`
 		: one.does === 'plan' ? 'Plan para crecer'
+		: one.does === 'red' ? `Entrar en ${one.net}`
 		: one.does === 'tarea' ? one.task : one.rule;
 	const whose = (one: Asked) =>
 		one.does === 'publicar' ? new Intl.ListFormat('es').format(one.posts.map((it) => it.net))
 		: one.does === 'responder' ? (desk.comment(one.comment)?.net ?? '')
 		: one.does === 'guion' || one.does === 'textos' ? 'para usar en el estudio'
 		: one.does === 'portada' ? 'para elegir' : one.does === 'plan' ? 'para tus resultados'
+		: one.does === 'red' ? 'para un encargo'
 		: one.does === 'idea' ? 'para tus ideas' : one.does === 'tarea' ? 'para tus tareas' : one.does === 'marca' ? 'para tu marca' : 'en el tablero';
 	const empty = $derived(!desk.data.pieces.length && !desk.data.ideas.length && !desk.bots.length && !desk.data.tasks.length);
 </script>
@@ -70,6 +74,7 @@
 			<p class="quiet">{today()}</p>
 		</header>
 
+		{#if errands.asked}<Errand />{/if}
 		<Due />
 		<Agenda />
 

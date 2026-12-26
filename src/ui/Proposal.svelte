@@ -2,6 +2,8 @@
 	import { ago, Button } from '@botzcore/ui';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import { desk } from '../desk/desk.svelte';
+	import { errands } from '../desk/errands.svelte';
+	import { nets } from '../desk/nets.svelte';
 	import { clock, count, date, due } from '../desk/said';
 	import { secondsOf } from '../desk/craft';
 	import { stageName, type Proposal } from '../desk/types';
@@ -11,6 +13,7 @@
 	import NetMark from './NetMark.svelte';
 	import { local, parsed } from './when';
 	import { shell } from './shell.svelte';
+	import { answering, send } from './sending';
 	import { copy } from './talking';
 	import { at } from '../shell/route.svelte';
 
@@ -19,9 +22,11 @@
 	const name = $derived(desk.nameOf(proposal.bot));
 	const piece = $derived('piece' in proposal ? desk.piece(proposal.piece) : undefined);
 	const comment = $derived(proposal.does === 'responder' ? desk.comment(proposal.comment) : undefined);
-	const approves = { publicar: 'Programar', responder: 'Copiar respuesta', guion: 'Usar guion', textos: 'Usar textos', idea: 'Guardar idea', mover: 'Mover pieza', portada: 'Usar esta', plan: 'Empezar el plan', tarea: 'Crear tarea', marca: 'Añadir a la marca' };
+	const approves = { publicar: 'Programar', responder: 'Copiar respuesta', guion: 'Usar guion', textos: 'Usar textos', idea: 'Guardar idea', mover: 'Mover pieza', portada: 'Usar esta', plan: 'Empezar el plan', tarea: 'Crear tarea', marca: 'Añadir a la marca', red: 'Empezar' };
 	/** Una respuesta se copia, para pegarla en la red: contestar allí es de la persona. */
 	async function yes() {
+		if (proposal.does === 'red' && !nets.inside(proposal.net)) return void (shell.joining = proposal.net);
+		if (proposal.does === 'red' && errands.busy) return shell.tell('Ya hay un bot en tus redes. Espera a que acabe, o páralo.');
 		if (proposal.does === 'responder' && !(await copy(proposal.draft.trim()))) return;
 		desk.approve(proposal.id);
 	}
@@ -74,7 +79,9 @@
 			<p class="change"><strong>{count(proposal.follows)} seguidores nuevos</strong><span class="quiet">hasta el {date(proposal.until)}</span></p>
 			<ol class="script">{#each proposal.steps as step (step.text)}<li>{step.text}</li>{/each}</ol>
 		{:else if proposal.does === 'idea'}
-			<div class="idea"><strong>{proposal.idea.title}</strong>{#if proposal.idea.hook}<p>«{proposal.idea.hook}»</p>{/if}<p class="quiet">{proposal.idea.why}</p></div>
+			<div class={['idea', { seen: proposal.idea.cover }]}>{#if proposal.idea.cover}<span class="cover"><Cover cover={proposal.idea.cover} /></span>{/if}<div><strong>{proposal.idea.title}</strong>{#if proposal.idea.hook}<p>«{proposal.idea.hook}»</p>{/if}<p class="quiet">{proposal.idea.why}</p></div></div>
+		{:else if proposal.does === 'red'}
+			<div class="red"><NetMark net={proposal.net} size={22} /><p>{proposal.ask}</p></div>
 		{:else if proposal.does === 'mover'}
 			<p class="change">{#if piece}<span>{piece.title}</span><span class="quiet">{stageName(piece.stage)}</span>{/if}<ArrowRight size={14} strokeWidth={1.75} aria-label="pasa a" /><strong>{stageName(proposal.to)}</strong></p>
 		{:else if proposal.does === 'tarea'}
@@ -86,12 +93,34 @@
 
 		<div class="ends">
 			<Button size="small" label="Descartar" onclick={() => desk.dismiss(proposal.id)} />
-			<Button size="small" look="primary" label={approves[proposal.does]} disabled={stuck} onclick={yes} />
+			{#if comment && proposal.does === 'responder' && nets.inside(comment.net)}<Button size="small" label="Contestar en {comment.net}" disabled={stuck} onclick={() => send({ net: comment.net, comment: comment.id, ask: answering(comment, proposal.does === 'responder' ? proposal.draft.trim() : '') })} />{/if}
+			<Button size="small" look="primary" label={proposal.does === 'red' && !nets.inside(proposal.net) ? `Entrar en ${proposal.net}` : approves[proposal.does]} disabled={stuck} onclick={yes} />
 		</div>
 	</div>
 </article>
 
 <style>
+	.idea.seen {
+		display: grid;
+		grid-template-columns: 6.5rem minmax(0, 1fr);
+		gap: 0.875rem;
+		align-items: start;
+
+		& .cover {
+			display: block;
+			width: auto;
+			overflow: hidden;
+			border-radius: var(--round-sm);
+		}
+	}
+	.red {
+		display: flex;
+		gap: 0.625rem;
+
+		& p {
+			white-space: pre-line;
+		}
+	}
 	/* Entera, llena el alto: lo que propone arriba, que se desliza si no cabe, y lo que se decide, siempre en el mismo sitio. */
 	article.whole {
 		height: 100%;

@@ -11,7 +11,7 @@ const around = 'autoviral-contexto';
 const inside = new RegExp(`\\s*${fence}${around}[\\s\\S]*?(?:${fence}|$)`, 'g');
 const blocks = /```autoviral\s*\n([\s\S]*?)```/g;
 
-export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean; /** Dicho en una llamada. */ spoken?: boolean; /** Una nota de voz, que va adjunta. */ note?: boolean; /** En un grupo, lo que la persona dijo de una vez a varios: el mismo para todos. */ turn?: string };
+export type Mark = { about?: About; /** Pedido desde el estudio, para una pieza. */ studio?: string; /** Pedido por una automatización. */ auto?: boolean; /** Dicho en una llamada. */ spoken?: boolean; /** Quiere ver cada idea en una imagen. */ pictured?: boolean; /** Lo manda Autoviral con archivos de la carpeta de recursos, y cuántas veces van seguidas. */ handed?: number; /** Una nota de voz, que va adjunta. */ note?: boolean; /** En un grupo, lo que la persona dijo de una vez a varios: el mismo para todos. */ turn?: string };
 const short = (id: string) => id.slice(0, 8);
 const stamp = (at: number) => {
 	const day = new Date(at);
@@ -24,28 +24,45 @@ const shapes: [Deed, string][] = [
 	['guion', '{"hace":"guion","pieza":"id","gancho":"primera frase","guion":[{"dice":"lo que se dice","ve":"lo que se ve"}]}'],
 	['guion', `{"hace":"textos","pieza":"id","textos":[{"red":"${nets.map((one) => one.value).join('|')}","titulo":"solo YouTube","texto":"…","etiquetas":["sin","almohadilla"]}]}`],
 	['portada', `{"hace":"portada","pieza":"id","portadas":[{"texto":"pocas palabras\\nen renglones","tinta":"${Object.keys(inks).join('|')}","dibujo":"${motifs.join('|')}","letra":"arriba|abajo|cerca"}]} (tres distintas)`],
-	['idea', '{"hace":"idea","titulo":"…","porque":"…","gancho":"…"}'],
+	['idea', `{"hace":"idea","titulo":"…","porque":"…","gancho":"…"} y, solo si te pide verlas en imagen, además "portada":{"texto":"pocas palabras","tinta":"…","dibujo":"…","letra":"…"}, con los valores de las portadas, y "imagen":1, que es la primera imagen que adjuntas en esta respuesta`],
 	['tarea', '{"hace":"tarea","tarea":"…","fecha":"AAAA-MM-DD","pieza":"id, si es de una"}'],
 	['mover', `{"hace":"mover","pieza":"id","a":"${stages.map((one) => one.value).join('|')}"}`],
 	['publicar', '{"hace":"programar","pieza":"id","salidas":[{"red":"…","cuando":"AAAA-MM-DDTHH:MM"}]}'],
 	['responder', '{"hace":"responder","comentario":"id","respuesta":"…"}'],
 	['plan', '{"hace":"plan","seguidores":500,"hasta":"AAAA-MM-DD","pasos":[{"tarea":"…","fecha":"AAAA-MM-DD"}]}'],
-	['marca', '{"hace":"marca","regla":"una regla de tono"}']
+	['marca', '{"hace":"marca","regla":"una regla de tono"}'],
+	['red', '{"hace":"red","red":"…","encargo":"qué hacer dentro de esa red, con todo lo necesario"} (solo si te lo pide; allí entrarás con su sesión cuando ella lo apruebe)']
 ];
 
+const kindName = (kind: string) => (kind.startsWith('image/') ? 'imagen' : kind.startsWith('video/') ? 'video' : kind.startsWith('audio/') ? 'audio' : 'archivo');
+/** La carpeta de recursos que ve un bot: la suya y la de todos. */
+function folder(data: Pick<Data, 'assets'>, bot?: string): string[] {
+	const seen = data.assets.filter((one) => !one.for || one.for === bot).sort((a, b) => Number(b.for === bot) - Number(a.for === bot) || b.at - a.at).slice(0, 30);
+	const save = '{"hace":"recurso","archivo":1,"nombre":"…","para":"para qué sirve"} guarda en tu carpeta de recursos el primer archivo que adjuntes en esta respuesta. Úsalo con lo que hagas y pueda servir después. No pide permiso.';
+	if (!seen.length) return ['Tu carpeta de recursos está vacía. Si te piden seguir un estilo que no conoces, pide una referencia.', save];
+	return [
+		'Tu carpeta de recursos (id, tipo, nombre, para qué). Si te piden un estilo, una referencia o algo que pueda estar aquí, búscalo primero:',
+		...seen.map((one) => `${one.id.slice(0, 12)} ${one.link ? 'enlace' : kindName(one.kind)} «${cut(one.name, 60)}»${one.about ? ` ${cut(one.about, 90)}` : ''}${one.link ? ` ${cut(one.link, 160)}` : ''}`),
+		'{"hace":"mirar","recursos":["id"]} te los manda, y sigues cuando lleguen: acaba ahí tu respuesta, sin inventar cómo son.', save
+	];
+}
+
 /** Lo que se le manda a un bot: lo que dice la persona y, aparte, cómo está el canal. */
-export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (deed: Deed) => Permit, mark: Mark = {}, more: string[] = []): string {
+export function compose(text: string, data: Data, bot: Pick<Bot, 'does'> & { id?: string }, can: (deed: Deed) => Permit, mark: Mark = {}, more: string[] = []): string {
 	const now = Date.now();
 	const { kit } = data;
 	const list = (all: string[], most = 6) => all.slice(0, most).map((one) => cut(one, 160)).join(' / ');
 	const lines: string[] = [JSON.stringify(mark), 'Esto lo añade Autoviral, el estudio de contenido de esta persona; ella no lo ve. Contesta a lo de arriba con naturalidad y en corto, sin mencionar este bloque ni los ids.'];
 	lines.push(`Ahora: ${stamp(now)}. Canal: ${data.name || 'sin nombre'}.${bot.does ? ` Aquí te dedicas a esto: ${bot.does}.` : ''}`);
 	const may = shapes.filter(([deed]) => can(deed) !== 'no').map(([, shape]) => shape);
+	if (mark.about?.kind === 'idea') may.unshift('{"hace":"imagen","idea":"id","portada":{…},"imagen":1} (para que esa idea se entienda de un vistazo)');
 	if (mark.studio) may.unshift('{"hace":"ganchos","ganchos":["…","…","…"]}');
 	if (mark.note) may.unshift('{"hace":"oido","dice":"lo que dice la nota de voz, tal cual"}');
 	if (may.length) lines.push(`Si procede dejar algo en Autoviral, acaba tu respuesta con un único bloque que empiece por ${fence}autoviral y lleve una lista JSON con estos formatos, y no repitas en el texto lo que va dentro. Es una propuesta: no digas que ya está hecho ni publicado. Si solo hay que contestar, no pongas bloque.`, ...may);
 	if (mark.note) lines.push('La persona te mandó una nota de voz, que va adjunta: óyela y contesta a lo que dice, sin contarle que la oíste. Aunque solo contestes, deja siempre en ese bloque lo que dice: ella no lo ve. Si no puedes oírla, dilo y pídele que lo escriba.');
+	if (mark.pictured) lines.push('Quiere ver cada idea en una imagen. Pon «portada» en todas. Y si tienes una herramienta para generar imágenes, genera además una por idea, vertical, sin letras y en el mismo orden, y pon en «imagen» su número; si no la tienes, no pongas «imagen» ni lo comentes.');
 	lines.push(...more);
+	lines.push(...folder(data, bot.id));
 	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
 	const brand = [
 		kit.promise && `Promete: ${cut(kit.promise, 240)}`, kit.audience && `Le habla a: ${cut(kit.audience, 240)}`, kit.voice.length && `Suena así: ${list(kit.voice)}`, kit.avoid.length && `Nunca dice: ${list(kit.avoid)}`,
@@ -53,6 +70,10 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'>, can: (
 	].filter(Boolean);
 	if (brand.length) lines.push('Marca:', ...(brand as string[]));
 
+	const idea = mark.about?.kind === 'idea' ? data.ideas.find((one) => one.id === mark.about!.id) : undefined;
+	if (idea) lines.push(`Idea de la que se habla: ${short(idea.id)} «${idea.title}».${idea.why ? ` ${cut(idea.why, 300)}` : ''}${idea.hook ? ` Empezaría: ${cut(idea.hook, 160)}` : ''}`);
+	const inside = data.logins.filter((one) => one.state === 'in').map((one) => one.id);
+	if (inside.length) lines.push(`Redes en las que la persona entró aquí: ${inside.join(', ')}.`);
 	const focus = mark.studio ?? (mark.about?.kind === 'pieza' || mark.about?.kind === 'salida' ? mark.about.id : undefined);
 	const piece = data.pieces.find((one) => one.id === focus);
 	if (piece) {
@@ -146,10 +167,17 @@ export function noted(said: string): string | undefined {
 	}
 }
 
-export type Offered = { hooks: string[]; proposals: Proposal[] };
+/** `looks` son los recursos que quiere mirar; `saves`, los archivos de su respuesta que guarda, contando desde uno; `pictures`, qué imagen es de qué idea. */
+export type Offered = { hooks: string[]; proposals: Proposal[]; looks: string[]; saves: { file: number; name: string; about: string }[]; pictures: { idea: string; title: string; picture: number }[]; covers: { idea: string; cover: Cover }[] };
 /** Lo que un bot deja en lo que dice, ya comprobado. `from` da a cada cosa siempre el mismo id: leído dos veces, sigue siendo una. */
-export function offered(said: string, from: { id: string; bot: string; at: number }, data: Pick<Data, 'pieces' | 'comments' | 'kit'>, focus?: string): Offered {
-	const out: Offered = { hooks: [], proposals: [] };
+export function offered(said: string, from: { id: string; bot: string; at: number }, data: Pick<Data, 'pieces' | 'comments' | 'kit'> & Partial<Pick<Data, 'ideas'>>, focus?: string): Offered {
+	const out: Offered = { hooks: [], proposals: [], looks: [], saves: [], pictures: [], covers: [] };
+	const nth = (value: unknown) => (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 20 ? Number(value) : undefined);
+	const covered = (it: Loose, had?: Cover): Cover | undefined => {
+		const pose = it.letra === 'abajo' || it.letra === 'cerca' ? (it.letra as Pose) : undefined;
+		const motif = motifs.find((name) => name === it.dibujo) ?? had?.motif ?? 'bandas';
+		return text(it.texto, 60) ? { words: text(it.texto, 60), ink: (String(it.tinta) in inks ? it.tinta : (had?.ink ?? 'maiz')) as Ink, motif, ...(pose && { pose }) } : undefined;
+	};
 	const words = cut(plainly(said).split('\n').find((one) => one.trim()) ?? '', 200);
 	const find = <One extends { id: string }>(those: One[], id: unknown) => (typeof id === 'string' && id.length >= 6 ? those.find((one) => one.id.startsWith(id.slice(0, 36))) : undefined);
 	for (const [, block] of said.matchAll(blocks)) {
@@ -176,14 +204,23 @@ export function offered(said: string, from: { id: string; bot: string; at: numbe
 				if (versions.length) out.proposals.push({ ...base, does: 'textos', piece: piece.id, versions });
 			}
 			if (one.hace === 'portada' && piece) {
-				const covers = all(one.portadas).slice(0, 6).flatMap((it): Cover[] => {
-					const pose = it.letra === 'abajo' || it.letra === 'cerca' ? (it.letra as Pose) : undefined;
-					const motif = motifs.find((name) => name === it.dibujo) ?? piece.cover.motif;
-					return text(it.texto, 60) ? [{ words: text(it.texto, 60), ink: (String(it.tinta) in inks ? it.tinta : piece.cover.ink) as Ink, motif, ...(pose && { pose }) }] : [];
-				});
+				const covers = all(one.portadas).slice(0, 6).flatMap((it) => covered(it, piece.cover) ?? []);
 				if (covers.length) out.proposals.push({ ...base, does: 'portada', piece: piece.id, covers, pick: 0 });
 			}
-			if (one.hace === 'idea' && text(one.titulo, 140)) out.proposals.push({ ...base, does: 'idea', idea: { title: text(one.titulo, 140), why: text(one.porque, 400), ...(text(one.gancho, 160) && { hook: text(one.gancho, 160) }) } });
+			if (one.hace === 'idea' && text(one.titulo, 140)) {
+				const [cover, picture] = [covered(all([one.portada])[0] ?? {}), nth(one.imagen)];
+				if (picture) out.pictures.push({ idea: base.id, title: text(one.titulo, 140), picture });
+				out.proposals.push({ ...base, does: 'idea', idea: { title: text(one.titulo, 140), why: text(one.porque, 400), ...(text(one.gancho, 160) && { hook: text(one.gancho, 160) }), ...(cover && { cover }) } });
+			}
+			if (one.hace === 'imagen') {
+				const idea = find(data.ideas ?? [], one.idea);
+				const [cover, picture] = [covered(all([one.portada])[0] ?? {}), nth(one.imagen)];
+				if (idea && cover) out.covers.push({ idea: idea.id, cover });
+				if (idea && picture) out.pictures.push({ idea: idea.id, title: idea.title, picture });
+			}
+			if (one.hace === 'red' && netIn(one.red) && text(one.encargo, 1500)) out.proposals.push({ ...base, does: 'red', net: netIn(one.red)!, ask: text(one.encargo, 1500) });
+			if (one.hace === 'mirar' && Array.isArray(one.recursos)) out.looks.push(...one.recursos.flatMap((id) => (typeof id === 'string' && id.length >= 8 ? [id.slice(0, 40)] : [])).slice(0, 8));
+			if (one.hace === 'recurso') out.saves.push({ file: nth(one.archivo) ?? 1, name: text(one.nombre, 80), about: text(one.para, 200) });
 			if (one.hace === 'tarea' && text(one.tarea, 140)) out.proposals.push({ ...base, does: 'tarea', task: text(one.tarea, 140), due: when(one.fecha) ?? new Date().setHours(17, 0, 0, 0), ...(piece && one.pieza !== undefined && { piece: piece.id }) });
 			if (one.hace === 'mover' && piece && stages.some((it) => it.value === one.a) && piece.stage !== one.a) out.proposals.push({ ...base, does: 'mover', piece: piece.id, to: one.a as Stage });
 			if (one.hace === 'programar' && piece) {

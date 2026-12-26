@@ -8,6 +8,8 @@
 	import Face from '../ui/Face.svelte';
 	import NetMark from '../ui/NetMark.svelte';
 	import { plain } from '../ui/plain';
+	import { asks, send } from '../ui/sending';
+	import Download from '@lucide/svelte/icons/download';
 	import { shell } from '../ui/shell.svelte';
 	import { slide } from '../ui/slide';
 	import { groups } from '../ui/ways';
@@ -35,17 +37,18 @@
 	});
 	const open = $derived(chosen ? chosen : both ? listed[0] : undefined);
 	const ways = $derived(groups(desk).find((one) => one.name === 'Publicar')!.ways);
+	const bring = () => send({ ask: asks[0].ask });
 </script>
 
 <div class="inbox" bind:clientWidth={width}>
 	{#if !desk.comments.length}
-		<div class="nothing"><Blank title="Aún no hay comentarios">{given.name} todavía no los trae de tus redes. Pega aquí uno que quieras contestar y un bot te prepara la respuesta.{#snippet actions()}<Button look="primary" icon={Plus} label="Traer un comentario" onclick={() => (shell.pasting = true)} />{/snippet}</Blank></div>
+		<div class="nothing"><Blank title="Aún no hay comentarios">Que un bot traiga los nuevos de tus redes, o pega aquí uno que quieras contestar.{#snippet actions()}<Button look="primary" icon={Download} label="Traer de tus redes" onclick={bring} /><Button look="bordered" icon={Plus} label="Pegar uno" onclick={() => (shell.pasting = true)} />{/snippet}</Blank></div>
 	{:else}
 		<div class="sheet window">
 			<div class={['list', { away: !both && open && !shell.phone.current }]} inert={!both && !!open}>
 				<header>
 					{#if shell.phone.current}<nav class="kinds" aria-label="Publicar">{#each ways as way (way.href)}<a class="chip" href={at(way.href)} aria-current={way.href === '/comentarios' ? 'page' : undefined}>{way.name}{#if way.badge && way.many}<span class="figures">{way.many}</span>{/if}</a>{/each}</nav>{/if}
-					<div class="titled"><h1 class="page-title">Comentarios</h1><span class="by-top"><Button size="small" icon={Plus} label="Traer uno" onclick={() => (shell.pasting = true)} /></span></div>
+					<div class="titled"><h1 class="page-title">Comentarios</h1><span class="by-top"><Button size="small" icon={Download} aria-label="Traer de tus redes" title="Traer de tus redes" onclick={bring} /><Button size="small" icon={Plus} aria-label="Pegar uno" title="Pegar uno" onclick={() => (shell.pasting = true)} /></span></div>
 					<SearchField bind:value={asked} label="Buscar comentarios" placeholder="Buscar a alguien o algo dicho" />
 					<div class="kinds" role="group" aria-label="Cuáles se ven">
 						{#each cuts as one (one.value)}

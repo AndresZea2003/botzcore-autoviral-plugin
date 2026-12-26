@@ -10,9 +10,13 @@
 	import Cover from './Cover.svelte';
 	import NetMark from './NetMark.svelte';
 	import { shell } from './shell.svelte';
+	import { publishing, send } from './sending';
 	import { copy } from './talking';
+	import { nets } from '../desk/nets.svelte';
+	import Bot from '@lucide/svelte/icons/bot';
 
-	// Lo que ya toca publicar. Lo hace la persona en su red: aquí se copia el texto, se abre la red y se dice que ya salió.
+	// Lo que ya toca publicar. Lo hace la persona en su red, o un bot si se entró en ella: aquí se copia
+	// el texto, se abre la red y se dice que ya salió.
 	function text(piece: string, net: string) {
 		const version = desk.piece(piece)?.versions.find((one) => one.net === net);
 		void copy([version?.title, version && written(version)].filter(Boolean).join('\n\n') || (desk.piece(piece)?.title ?? ''));
@@ -30,6 +34,7 @@
 						<button type="button" class="art" aria-label="Abrir «{piece.title}»" onclick={() => shell.open(piece.id)}><Cover cover={piece.cover} /></button>
 						<span class="lines-of"><strong class="cut">{piece.title}</strong><span class="quiet net"><NetMark net={one.net} size={16} />{moment(one.at)}</span></span>
 						<span class="does">
+							{#if nets.inside(one.net)}<Button size="small" icon={Bot} label="Que lo publique un bot" onclick={() => send({ net: one.net, post: one.id, ask: publishing(one) })} />{/if}
 							<Button size="small" icon={Copy} label="Copiar texto" onclick={() => text(piece.id, one.net)} />
 							<Button size="small" icon={ExternalLink} label="Abrir {one.net}" href={netOf(one.net).url} target="_blank" rel="noreferrer" />
 							<Button size="small" look="primary" icon={Check} label="Ya salió" onclick={() => desk.published(one.id)} />

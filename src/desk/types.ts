@@ -58,8 +58,29 @@ export type Stats = { views: number; saves: number; follows: number; kept?: numb
 /** Una pieza en una red, a una hora. */
 export type Post = { id: string; piece: string; net: Net; at: number; by: Owner; done?: boolean; stats?: Stats };
 
-/** Algo de lo que se podría hacer una pieza: propio, o de un bot. */
-export type Idea = { id: string; title: string; why: string; hook?: string; net?: Net; by: Owner; at: number };
+/** Algo de lo que se podría hacer una pieza: propio, o de un bot. `cover`, si la tiene, es para entenderla de un vistazo, y será su primera portada. */
+export type Idea = { id: string; title: string; why: string; hook?: string; net?: Net; by: Owner; at: number; cover?: Cover };
+
+/**
+ * Algo de la carpeta de recursos: una referencia que dejó la persona, o lo que hizo un bot. El archivo lo guarda el programa de Autoviral
+ * (engine/src/shelf.rs) por su id, y al lado, con `-m`, su imagen pequeña, si la tiene (`mini`). `link` es de fuera, sin archivo. `about`, para
+ * qué sirve, y `for`, de qué bot es: sin él, de todos.
+ */
+export type Asset = { id: string; name: string; kind: string; size: number; at: number; by: Owner; about?: string; for?: string; link?: string; mini?: boolean };
+
+/** Hasta dónde llega un bot dentro de una red. Lo hace cumplir el programa, no el bot. */
+export const ways = [
+	{ value: 'mira', label: 'Solo mira', said: 'Lee y te cuenta. No toca nada.' },
+	{ value: 'prepara', label: 'Prepara y te pregunta', said: 'Lo deja listo y espera tu visto bueno.' },
+	{ value: 'solo', label: 'Lo hace solo', said: 'Publica o contesta lo que le encargues, sin preguntar.' }
+] as const;
+export type Way = (typeof ways)[number]['value'];
+/** Una red en la que se entró: sigue dentro, o la red cerró la sesión. Las que no están, sin entrar. */
+export type Login = { id: Net; state: 'in' | 'lost'; way: Way; at: number };
+/** El navegador de este proyecto en la máquina que guarda los datos: uno para todas sus redes y todos sus bots. `place`, de qué proyecto es; `machine`, en cuál está. */
+export type Seat = { profile: string; place?: string; machine?: string };
+/** Un encargo que un bot hizo en una red, y cómo acabó. `duda`: algo se mandó y no se supo si salió. */
+export type Errand = { id: string; net: Net; bot: string; at: number; asked: string; end: 'hecho' | 'parado' | 'fallo' | 'duda'; said: string };
 
 /** De qué va lo que alguien escribe. */
 export const kinds = [
@@ -92,7 +113,8 @@ export const deeds = [
 	{ value: 'mover', label: 'Mover piezas', said: 'De una etapa a otra del tablero.' },
 	{ value: 'tarea', label: 'Crear tareas', said: 'Para ti, con su fecha.' },
 	{ value: 'plan', label: 'Fijar el plan', said: 'La meta de crecimiento y sus pasos.' },
-	{ value: 'marca', label: 'Cambiar la marca', said: 'El tono, las etiquetas y las despedidas.' }
+	{ value: 'marca', label: 'Cambiar la marca', said: 'El tono, las etiquetas y las despedidas.' },
+	{ value: 'red', label: 'Entrar en tus redes', said: 'Empezar un encargo allí. Hasta dónde llega lo eliges en «Tus redes».' }
 ] as const;
 export type Deed = (typeof deeds)[number]['value'];
 export const permits = [
@@ -112,7 +134,7 @@ export const areas = [
 export type Area = (typeof areas)[number]['value'];
 export const areaOf = (bot: { area?: Area }): Area => bot.area ?? 'ideas';
 export const areaName = (area: Area) => areas.find((one) => one.value === area)!.label;
-export type Craft = 'guionista' | 'miniaturas' | 'productor' | 'publicador' | 'community' | 'marcas' | 'estratega' | 'analista';
+export type Craft = 'guionista' | 'miniaturas' | 'animador' | 'productor' | 'publicador' | 'community' | 'marcas' | 'estratega' | 'analista';
 /**
  * Un bot de botzcore en el equipo de este canal: `id` es el suyo allí. Lo que es (su nombre, su cara, sus reglas) lo guarda botzcore; aquí, a
  * qué se dedica en el canal. `alone`, lo que hace sin pedir permiso; `never`, lo que no puede ni proponer, y `paused`, si está en pausa.
@@ -137,7 +159,7 @@ export type About = { kind: 'pieza' | 'comentario' | 'idea' | 'salida'; id: stri
  * `offers` son las propuestas que un bot trae con lo que dice, para decidirlas ahí mismo; `pointed`, los archivos que señala, y `files`, los que
  * van con ello. `session` es la conversación de botzcore en que se dijo; `spoken`, si fue en una llamada, y `call`, si es una llamada, lo que duró.
  */
-export type Line = { id: string; at: number; by: Owner; text: string; about?: About; offers?: string[]; pointed?: Pointed[]; files?: Attached[]; auto?: boolean; session?: string; spoken?: boolean; /** Una nota de voz. Lo que dice, si ya la oyó un bot, es su texto. */ note?: boolean; call?: number; /** Un bot que se quedó esperando a que se le active su pantalla. */ screen?: boolean };
+export type Line = { id: string; at: number; by: Owner; text: string; /** Lo mandó Autoviral, de la carpeta de recursos. */ handed?: boolean; about?: About; offers?: string[]; pointed?: Pointed[]; files?: Attached[]; auto?: boolean; session?: string; spoken?: boolean; /** Una nota de voz. Lo que dice, si ya la oyó un bot, es su texto. */ note?: boolean; call?: number; /** Un bot que se quedó esperando a que se le active su pantalla. */ screen?: boolean };
 /** Con qué se reacciona a un mensaje, de entrada. */
 export const reactions = ['👍', '❤️', '😂', '😮', '🙏', '🔥'] as const;
 export type Doing = { mood: Mood; words: string };
@@ -174,7 +196,8 @@ export type Proposal = { id: string; bot: string; at: number; said: string } & (
 	| { does: 'textos'; piece: string; versions: Version[] }
 	| { does: 'portada'; piece: string; covers: Cover[]; pick: number }
 	| { does: 'plan'; follows: number; until: number; steps: { text: string; due: number; piece?: string }[] }
-	| { does: 'idea'; idea: Pick<Idea, 'title' | 'why' | 'hook' | 'net'>; piece?: string }
+	| { does: 'idea'; idea: Pick<Idea, 'title' | 'why' | 'hook' | 'net' | 'cover'>; piece?: string }
+	| { does: 'red'; net: Net; ask: string }
 	| { does: 'mover'; piece: string; to: Stage }
 	| { does: 'tarea'; task: string; due: number; piece?: string }
 	| { does: 'marca'; rule: string }
@@ -190,9 +213,9 @@ export const deedOf = (one: Pick<Proposal, 'does'>): Deed => (one.does === 'text
  * Todo lo que Autoviral guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
  * hicieron, y `photos`, las que hay guardadas aparte.
  */
-export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[] };
+export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[]; seat?: Seat; /** El encargo que está en marcha, para poder pararlo desde otra ventana. */ running?: Pick<Errand, 'id' | 'net' | 'bot' | 'at'>; logins: Login[]; errands: Errand[]; assets: Asset[] };
 /** Un canal por estrenar. */
 export const blank = (): Data => ({
-	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], groups: [], reacted: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [],
+	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], groups: [], reacted: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [], logins: [], errands: [], assets: [],
 	kit: { promise: '', audience: '', voice: [], avoid: [], colors: [], tags: [], closings: [], series: [] }
 });

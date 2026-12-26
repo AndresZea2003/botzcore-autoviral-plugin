@@ -10,7 +10,8 @@ import { join, resolve } from 'node:path';
 // No se usa `botzcore plugin dev`: vigila la carpeta entera y en Windows no reconoce su propio dist/ (lo compara con
 // «/» y aquí las rutas llevan «\»), así que se empaqueta a sí mismo sin parar.
 //
-//   PORT=<puerto>   dónde se sirve, si no es el 47233
+//   PORT=<puerto>                  dónde se sirve, si no es el 47233
+//   AUTOVIRAL_ENGINES=<carpeta>    el programa ya compilado (engine-win32-x64…), para no compilarlo cada vez
 
 const root = resolve(import.meta.dirname, '..');
 const port = Number(process.env.PORT ?? 47233);
@@ -20,7 +21,7 @@ const dist = join(root, 'dist');
 
 /** Lo empaqueta como se publica, de lo que Vite dejó compilado. */
 function pack() {
-	const packed = spawnSync(bun, ['x', 'botzcore', 'plugin', 'pack'], { cwd: root, encoding: 'utf8' });
+	const packed = spawnSync(bun, ['x', 'botzcore', 'plugin', 'pack', ...(process.env.AUTOVIRAL_ENGINES ? ['--engines', process.env.AUTOVIRAL_ENGINES] : [])], { cwd: root, encoding: 'utf8' });
 	console.log(`${new Date().toLocaleTimeString()} ${(packed.stdout || packed.stderr).trim()}`);
 }
 

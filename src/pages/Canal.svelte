@@ -8,6 +8,8 @@
 	import Palette from '@lucide/svelte/icons/palette';
 	import Download from '@lucide/svelte/icons/download';
 	import Database from '@lucide/svelte/icons/database';
+	import Plug from '@lucide/svelte/icons/plug';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Plus from '@lucide/svelte/icons/plus';
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -69,6 +71,8 @@
 			<ul class="ways">
 				{@render way('Resultados', TrendingUp, '/resultados')}
 				{@render way('Tu marca', Fingerprint, '/marca')}
+				{@render way('Tus redes', Plug, '/redes')}
+				{@render way('Recursos', FolderOpen, '/recursos')}
 				{@render way('Bots', Bot, '/bots')}
 				{@render way('Automático', Workflow, '/automatizaciones')}
 				{@render way('Cuenta', CircleUser, () => (shell.settings = 'cuenta'))}

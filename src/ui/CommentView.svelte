@@ -6,6 +6,7 @@
 	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
+	import Plug from '@lucide/svelte/icons/plug';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import Team from '@lucide/svelte/icons/bot-message-square';
@@ -18,10 +19,13 @@
 	import Options from './Options.svelte';
 	import Proposal from './Proposal.svelte';
 	import { shell } from './shell.svelte';
+	import { answering, send as entrust } from './sending';
+	import { nets } from '../desk/nets.svelte';
 	import { copy } from './talking';
 	import { at } from '../shell/route.svelte';
 
-	// Lo que alguien escribió, dónde, y lo que se le contesta: uno mismo, o con lo que prepare un bot. Se copia y se pega en la red: desde aquí no sale nada.
+	// Lo que alguien escribió, dónde, y lo que se le contesta: uno mismo, o con lo que prepare un bot. Se copia y se pega en la red, o la deja allí
+	// un bot, si se entró en ella.
 	let { comment }: { comment: Comment } = $props();
 	const phone = $derived(shell.phone.current);
 	const piece = $derived(desk.piece(comment.piece));
@@ -45,10 +49,11 @@
 		text = '';
 	}
 	const options = $derived([
-		[{ value: 'idea', label: 'Guardar como idea', icon: Lightbulb }, { value: 'equipo', label: 'Comentar con un bot', icon: Team }, comment.done ? { value: 'abrir', label: 'Volver a pendientes', icon: RotateCcw } : { value: 'cerrar', label: 'Dar por atendido', icon: Check }],
+		[...(nets.inside(comment.net) ? [{ value: 'red', label: `Que un bot conteste en ${comment.net}`, icon: Plug }] : []), { value: 'idea', label: 'Guardar como idea', icon: Lightbulb }, { value: 'equipo', label: 'Comentar con un bot', icon: Team }, comment.done ? { value: 'abrir', label: 'Volver a pendientes', icon: RotateCcw } : { value: 'cerrar', label: 'Dar por atendido', icon: Check }],
 		[{ value: 'ocultar', label: 'Quitar de aquí', icon: Trash, danger: true }]
 	]);
 	function act(value: string) {
+		if (value === 'red') entrust({ net: comment.net, comment: comment.id, ask: answering(comment, text.trim()) });
 		if (value === 'idea') desk.borrow(comment.id);
 		if (value === 'equipo') shell.consult = desk.aboutOf('comentario', comment.id);
 		if (value === 'abrir' || value === 'cerrar') desk.settle(comment.id, value === 'cerrar');

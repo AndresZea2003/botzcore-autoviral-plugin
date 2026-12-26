@@ -15,7 +15,7 @@
 	{#if ways}
 		<nav aria-label={group}>
 			{#each ways as way (way.href)}
-				<a class="chip" href={at(way.href)} aria-current={page.url.pathname === way.href ? 'page' : undefined}>{way.name}{#if way.badge && way.many}<span class="figures">{way.many}</span>{/if}</a>
+				<a class="chip" href={at(way.href)} aria-current={page.url.pathname === way.href ? 'page' : undefined} {@attach (node) => { if (page.url.pathname === way.href) node.parentElement!.scrollLeft = node.offsetLeft - (node.parentElement!.clientWidth - node.offsetWidth) / 2; }}>{way.name}{#if way.badge && way.many}<span class="figures">{way.many}</span>{/if}</a>
 			{/each}
 		</nav>
 	{/if}

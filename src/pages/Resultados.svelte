@@ -69,7 +69,7 @@
 	<div class="page">
 		<Head title="Resultados" group="Publicar" />
 		{#if !all.length}
-			<div class="sheet none"><Blank title="Todavía no hay cifras">{given.name} aún no se conecta con tus redes: las cifras las anotas tú, copiadas de cada una, y aquí verás qué vale la pena repetir.{#snippet actions()}{#if !desk.out.length}<Button look="primary" label="Ir al calendario" href={to('/calendario')} />{/if}{/snippet}</Blank></div>
+			<div class="sheet none"><Blank title="Todavía no hay cifras">Anota las de lo que publicaste, o entra en «Tus redes» y que un bot las traiga. Aquí verás qué vale la pena repetir.{#snippet actions()}{#if !desk.out.length}<Button look="primary" label="Ir al calendario" href={to('/calendario')} />{/if}{/snippet}</Blank></div>
 			{#if desk.out.length}{@render missing()}{/if}
 			<Growth />
 		{:else}

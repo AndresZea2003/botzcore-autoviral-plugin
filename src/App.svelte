@@ -5,6 +5,8 @@
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { desk } from './desk/desk.svelte';
+	import { errands } from './desk/errands.svelte';
+	import './desk/shelf.svelte';
 	import { sweep } from './desk/files';
 	import Automatizaciones from './pages/Automatizaciones.svelte';
 	import Bots from './pages/Bots.svelte';
@@ -16,6 +18,8 @@
 	import Hoy from './pages/Hoy.svelte';
 	import Ideas from './pages/Ideas.svelte';
 	import Marca from './pages/Marca.svelte';
+	import Recursos from './pages/Recursos.svelte';
+	import Redes from './pages/Redes.svelte';
 	import Resultados from './pages/Resultados.svelte';
 	import Tablero from './pages/Tablero.svelte';
 	import { given } from './shell/given.svelte';
@@ -30,6 +34,10 @@
 	import Consult from './ui/Consult.svelte';
 	import Dock from './ui/Dock.svelte';
 	import Entering from './ui/Entering.svelte';
+	import ErrandForm from './ui/ErrandForm.svelte';
+	import AssetForm from './ui/AssetForm.svelte';
+	import IdeasForm from './ui/IdeasForm.svelte';
+	import Join from './ui/Join.svelte';
 	import Finder from './ui/Finder.svelte';
 	import IdeaForm from './ui/IdeaForm.svelte';
 	import NewBot from './ui/NewBot.svelte';
@@ -48,7 +56,7 @@
 
 	let { host }: { host: HTMLElement } = $props();
 
-	const pages = { '/': Hoy, '/tablero': Tablero, '/ideas': Ideas, '/estudio': Estudio, '/calendario': Calendario, '/comentarios': Comentarios, '/resultados': Resultados, '/canal': Canal, '/marca': Marca, '/automatizaciones': Automatizaciones, '/equipo': Equipo, '/bots': Bots };
+	const pages = { '/': Hoy, '/tablero': Tablero, '/ideas': Ideas, '/estudio': Estudio, '/calendario': Calendario, '/comentarios': Comentarios, '/resultados': Resultados, '/canal': Canal, '/marca': Marca, '/redes': Redes, '/recursos': Recursos, '/automatizaciones': Automatizaciones, '/equipo': Equipo, '/bots': Bots };
 	const Page = $derived(pages[page.url.pathname as keyof typeof pages] ?? Hoy);
 
 	onMount(() => scrollbars.follow());
@@ -117,6 +125,19 @@
 		return () => (clearInterval(timer), clearTimeout(swept));
 	});
 
+	// Un encargo en las redes: se suelta lo que quedó a medias, y se dice cuando espera a la persona o acaba, si no lo está viendo.
+	$effect(() => {
+		if (desk.phase === 'ready' && heart.link === 'open') untrack(() => errands.begin());
+	});
+	$effect(() => {
+		const [asked, last] = [errands.asked, errands.last];
+		untrack(() => {
+			if (['/redes', ...(asked ? ['/'] : [])].includes(page.url.pathname)) return;
+			if (asked) shell.tell(`${desk.nameOf(errands.now!.bot)} espera tu visto bueno para ${errands.now!.net}`, { href: '/redes', label: 'Ver' });
+			else if (last) shell.tell(last.said, { href: '/redes', label: 'Ver' });
+		});
+	});
+
 	const aside = $derived(!!desk.piece(shell.out));
 
 	function onkeydown(event: KeyboardEvent) {
@@ -159,6 +180,10 @@
 			<CommentForm />
 			<StatsForm />
 			<Consult />
+			<Join />
+			<ErrandForm />
+			<AssetForm />
+			<IdeasForm />
 			<NewBot bind:open={() => shell.making === 'bot', (to) => (shell.making = to ? 'bot' : undefined)} />
 		{/key}
 		<Settings />

@@ -31,13 +31,22 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
   Autoviral enseña qué supone y un botón. Nunca se activa sola, tampoco en una automatización.
 - **Lo que proponen.** Con cada mensaje va cómo está el canal, y el bot puede acabar el suyo con un bloque que Autoviral entiende
   (`src/desk/pact.ts`): un guion, textos por red, portadas, ideas, fechas, tareas, un plan. Se propone o se hace según sus permisos.
+- **Tus redes.** La persona entra una vez en cada red (TikTok, Instagram, YouTube, Facebook, Threads, X) y esa sesión vale para todos los bots
+  del proyecto. Entra ella, en la página de la red: Autoviral no ve ni guarda contraseñas. Por cada red se elige si un bot solo mira, prepara
+  y pregunta, o lo hace solo; lo hace cumplir el programa (`engine/`), no el bot.
+- **Los encargos.** Un bot revisa comentarios, trae cifras, publica o contesta dentro de una red, uno cada vez. Se ve en directo, se le toma el
+  control y se para. Si no se sabe si algo salió, se dice y no se repite.
+- **Los recursos.** Una carpeta con referencias y con lo que hacen los bots, de todos o de uno. El bot ve la lista y pide lo que quiere mirar.
+- **Las ideas con imagen.** Si se piden así, cada idea trae su portada. Si el bot sabe generar imágenes (los de Codex), es una imagen suya; si no,
+  la compone Autoviral.
 - **Los datos.** Se guardan con `kit.kept`, en la máquina que tiene los de botzcore, y se ven desde cualquier aparato de la persona.
 
 ## Qué no hace todavía, y lo dice
 
-- **No entra en ninguna red.** Publicar y contestar lo hace la persona: Autoviral avisa de lo que toca, copia el texto y abre la red.
-- **No trae cifras ni comentarios.** Se anotan y se pegan a mano. Sin ellos, las pantallas están vacías y dicen qué falta.
-- **No genera imágenes.** Las portadas las compone la propia Autoviral. Si un bot señala una imagen en su chat, se puede usar de portada.
+- **Las redes no se probaron con cuentas de verdad.** Solo con páginas simuladas. Las de verdad cambian y pueden pedir comprobaciones, limitar una
+  cuenta que se mueve sola o no dejar entrar (Google, sobre todo, si no es desde la ventana de esa máquina).
+- **Los encargos solo avanzan con Autoviral abierta,** y no se programan solos: a la hora de publicar, Autoviral avisa y se lo encargas a un bot.
+- **No genera imágenes ni videos por su cuenta.** Eso depende de las herramientas de cada bot.
 - **Las automatizaciones solo funcionan con Autoviral abierta.** Para que un bot haga algo a una hora, se programa en botzcore.
 
 ## Cómo está hecho
@@ -45,6 +54,10 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 - `src/ui.ts` monta la página en una raíz en sombra, con sus estilos dentro.
 - `src/shell` es lo que la une a botzcore: `heart` (bots y chats, con `/client.js`), `kept` (guardar, partido en trozos de 16.000
   letras y en dos juegos, para que un corte no deje sin nada), `merge` (juntar cambios de dos sitios), `route` (la dirección).
+- `engine/` es su programa, en Rust: botzcore lo tiene en marcha en la máquina que guarda los datos. Abre un Chrome o Edge aparte para cada
+  proyecto (`browser`, `cdp`), decide qué es de cada red (`redes`) y qué puede tocar un bot (`manos`), y guarda los archivos (`shelf`). La página
+  le habla con `src/shell/motor.svelte.ts`. Viene del de Vendebot Plus: un inicio de sesión por red para todos los bots, en vez de uno por bot en
+  su escritorio, y mucho más rápido.
 - `src/desk` son los datos y lo que se puede hacer con ellos; `src/pages` y `src/ui`, lo que se ve.
 
 ## Trabajar en ella
@@ -53,7 +66,10 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 bun install
 bun run dev     # http://localhost:47233, el enlace que se añade en botzcore
 bun run check   # tipos, pruebas, compilación y plugin.json
-bun run pack    # lo que se publica, en dist/: plugin.json, ui.js, icon.svg
+bun run pack    # lo que se publica, en dist/: plugin.json, ui.js, icon.svg y el programa de este equipo
+cargo test --manifest-path engine/Cargo.toml
 ```
 
-`.github/workflows/release.yml` publica al subir una etiqueta `v…`, que ha de ser la versión de `plugin.json`.
+La primera vez compila el programa, y hace falta Rust. Con `AUTOVIRAL_ENGINES=<carpeta>` usa uno ya compilado.
+
+`.github/workflows/release.yml` compila el programa para Linux, Mac y Windows y publica al subir una etiqueta `v…`, que ha de ser la versión de `plugin.json`.

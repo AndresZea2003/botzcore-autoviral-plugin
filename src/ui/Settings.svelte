@@ -105,7 +105,7 @@
 				</div>
 				<div class="part">
 					<p class="label">Qué hace y qué no</p>
-					<p class="quiet">Tus bots son los de botzcore y contestan de verdad. {given.name} no entra en tus redes: publicar, contestar y mirar las cifras lo haces tú, y aquí lo anotas.</p>
+					<p class="quiet">Tus bots son los de botzcore y contestan de verdad. En tus redes entras tú, y un bot solo llega hasta donde le dejes en «Tus redes». {given.name} no ve ni guarda tus contraseñas: la sesión se queda en la máquina que guarda tu canal.</p>
 				</div>
 			</div>
 		</Tabs.Content>

@@ -1,10 +1,10 @@
 import { goto, page, route } from '../shell/route.svelte';
-import { MediaQuery } from 'svelte/reactivity';
+import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 import { desk } from '../desk/desk.svelte';
 import { given } from '../shell/given.svelte';
 import { heart } from '../shell/heart.svelte';
 import { places } from '../shell/places.svelte';
-import type { About, Area, Craft, Stage } from '../desk/types';
+import type { About, Area, Craft, Net, Stage } from '../desk/types';
 
 // Lo que rodea a las pantallas: el lateral, la ficha abierta (va en la dirección, así que atrás y adelante la siguen),
 // el buscador, los formularios y lo que se avisa.
@@ -115,6 +115,16 @@ class Shell {
 	plan = $state.raw<{ piece?: string; day?: number }>();
 	/** Una automatización: la que se cambia, o una nueva. */
 	recipe = $state.raw<{ id?: string }>();
+	/** La red en la que se está entrando. */
+	joining = $state<Net>();
+	/** Un encargo para un bot dentro de una red: con qué empieza, y lo que con él queda publicado o contestado. */
+	sending = $state.raw<{ net?: Net; ask?: string; post?: string; comment?: string }>();
+	/** Un recurso: el que se abre, o lo que se va a guardar. */
+	asset = $state.raw<{ id?: string; files?: File[]; for?: string }>();
+	/** Se le están pidiendo ideas a un bot. */
+	wishing = $state(false);
+	/** A quién se le pidieron: mientras contesta, se dice en «Ideas». */
+	readonly wished = new SvelteSet<string>();
 	/** El área que se le pone de entrada al bot que se está creando. */
 	area?: Area;
 	/** El oficio con que se empieza a crear un bot, si ya se sabe. */

@@ -7,6 +7,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Copy from '@lucide/svelte/icons/copy';
 	import EllipsisVertical from '@lucide/svelte/icons/ellipsis-vertical';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -289,6 +290,7 @@
 									{#if choosing}<button type="button" class="pick" role="checkbox" aria-checked={chosen.has(one.id)} aria-label="Elegir «{lineOf(one).slice(0, 60)}»" onclick={(event) => pick(one.id, event)}><span><Check size={14} strokeWidth={3} /></span></button>{/if}
 									<div class={['bubble', { tail: !nth, framed: one.files?.some((it) => /^(image|video)\//.test(it.kind)) }]} data-said={one.id}>
 										{#if room.name && one.by !== 'yo' && !nth}<p class="bot"><Face who={one.by} size={15} />{desk.nameOf(one.by)}</p>{/if}
+										{#if one.handed}<p class="auto"><FolderOpen size={13} strokeWidth={2} />Carpeta de recursos</p>{/if}
 										{#if one.auto}<p class="auto"><Workflow size={13} strokeWidth={2} />Automatización</p>{/if}
 										{#if one.about}<About about={one.about} />{/if}
 										{#if one.files}<Files {one} bot={one.by === 'yo' ? room.bots[0] : one.by} />{/if}

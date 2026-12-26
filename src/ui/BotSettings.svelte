@@ -2,6 +2,7 @@
 	import { Tabs } from '@ark-ui/svelte';
 	import { Avatar, AvatarEditor, Button, ConfirmButton, Segments, Select, seedOf, SettingsDialog, TextField, ToggleRow, type Look } from '@botzcore/ui';
 	import Team from '@lucide/svelte/icons/bot-message-square';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Hand from '@lucide/svelte/icons/hand';
 	import IdCard from '@lucide/svelte/icons/id-card';
@@ -92,6 +93,7 @@
 							</ToggleRow>
 						</ul>
 						<div class="reach">
+							<Button icon={FolderOpen} label="Su carpeta" href={at(`/recursos?de=${one.id}`)} />
 							<Button icon={Team} label="Hablar con {one.name}" look="bordered" href={at(`/equipo?con=${one.id}`)} />
 							{#if one.here}<Button icon={ExternalLink} label="Verlo en botzcore" onclick={() => home()} />{/if}
 						</div>

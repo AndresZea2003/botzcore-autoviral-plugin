@@ -4,6 +4,7 @@
 	import Clapperboard from '@lucide/svelte/icons/clapperboard';
 	import Team from '@lucide/svelte/icons/bot-message-square';
 	import { desk } from '../desk/desk.svelte';
+	import { errands } from '../desk/errands.svelte';
 	import Face from './Face.svelte';
 	import { lens } from './lens';
 	import { at as to, page } from '../shell/route.svelte';
@@ -11,7 +12,7 @@
 	// En el teléfono, los grupos al alcance del pulgar: una barra que flota abajo. Dentro de cada uno, sus pantallas van arriba (Head.svelte); lo
 	// demás (la marca, las automatizaciones, los bots, los ajustes) está en la última, la del canal.
 	const tabs = $derived([
-		{ href: '/', name: 'Hoy', icon: CircleCheck, many: desk.soon.length + desk.overdue.length + desk.data.proposals.length, ways: ['/'] },
+		{ href: '/', name: 'Hoy', icon: CircleCheck, many: desk.soon.length + desk.overdue.length + desk.data.proposals.length + (errands.asked ? 1 : 0), ways: ['/'] },
 		{ href: '/tablero', name: 'Crear', icon: Clapperboard, many: 0, ways: ['/tablero', '/ideas', '/estudio'] },
 		{ href: '/calendario', name: 'Publicar', icon: CalendarDays, many: desk.waiting.length, ways: ['/calendario', '/comentarios', '/resultados'] },
 		{ href: '/equipo', name: 'Equipo', icon: Team, many: desk.rooms.filter((one) => one.unread).length, ways: ['/equipo'] },

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import FileIcon from '@lucide/svelte/icons/file';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import { desk } from '../desk/desk.svelte';
 	import { keep } from '../desk/files';
 	import { heart, type Pointed } from '../shell/heart.svelte';
+	import { shelf } from '../desk/shelf.svelte';
 	import { near } from './near';
 	import Options from './Options.svelte';
 	import { shell } from './shell.svelte';
@@ -26,8 +28,9 @@
 		}
 	}
 	onDestroy(() => url && URL.revokeObjectURL(url));
-	const pieces = $derived([desk.making.slice(0, 10).map((one) => ({ value: one.id, label: one.title, icon: ImagePlus }))]);
+	const pieces = $derived([[{ value: 'recursos', label: 'Guardar en Recursos', icon: FolderOpen }], desk.making.slice(0, 10).map((one) => ({ value: one.id, label: one.title, icon: ImagePlus }))]);
 	async function use(id: string) {
+		if (id === 'recursos') return keepIt();
 		const piece = desk.piece(id);
 		if (!piece || !blob) return;
 		try {
@@ -37,13 +40,22 @@
 			shell.tell((error as Error).message);
 		}
 	}
+	async function keepIt() {
+		try {
+			blob ??= await heart.fetch(bot, session!, spoken, nth, file);
+			await shelf.keep(new File([blob], file.name, { type: file.kind }), { name: file.name, by: bot, for: bot });
+			shell.tell('Guardado en Recursos', { href: '/recursos', label: 'Ver' });
+		} catch (wrong) {
+			shell.tell((wrong as Error).message);
+		}
+	}
 </script>
 
 {#if picture && !gone}
 	<figure {@attach near(() => void bring())}>
-		{#if url}<img src={url} alt={file.name} />{#if pieces[0].length}<Options label="Usar de portada" groups={pieces} onact={(id) => void use(id)}>{#snippet trigger()}<ImagePlus size={16} strokeWidth={1.75} />{/snippet}</Options>{/if}{/if}
+		{#if url}<img src={url} alt={file.name} /><Options label="Qué hacer con la imagen" groups={pieces} onact={(id) => void use(id)}>{#snippet trigger()}<ImagePlus size={16} strokeWidth={1.75} />{/snippet}</Options>{/if}
 	</figure>
-{:else}<p class="quiet"><FileIcon size={14} strokeWidth={1.75} /><span class="cut">{file.name}{gone ? ', ya no está' : ''}</span></p>{/if}
+{:else}<p class="quiet"><FileIcon size={14} strokeWidth={1.75} /><span class="cut">{file.name}{gone ? ', ya no está' : ''}</span>{#if !gone && session}<button type="button" class="lead-to" onclick={keepIt}>Guardar en Recursos</button>{/if}</p>{/if}
 
 <style>
 	figure {

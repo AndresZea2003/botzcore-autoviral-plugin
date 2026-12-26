@@ -1,0 +1,37 @@
+[package]
+name = "redes"
+version = "0.1.0"
+edition = "2024"
+description = "El navegador de las redes de un canal: la persona entra una vez, y sus bots trabajan ahí hasta donde ella dejó."
+
+# El navegador (browser.rs, cdp.rs, guard.rs) viene del plugin Vendebot Plus. Lo de las redes y lo que un bot puede hacer en
+# ellas (redes.rs, manos.rs) es de Autoviral.
+[[bin]]
+name = "engine"
+path = "src/main.rs"
+
+[features]
+# Solo para las pruebas: todas las webs las hace un servidor de este equipo. Lo que se publica no lo lleva.
+pruebas = []
+
+[dependencies]
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "process", "io-util", "io-std"] }
+tokio-tungstenite = "0.30"
+url = "2"
+
+# Para pedirle a Linux que cierre el navegador si este programa muere de golpe (browser.rs, `tied`).
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_RemoteDesktop"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
