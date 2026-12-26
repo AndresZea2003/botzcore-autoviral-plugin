@@ -4,6 +4,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Lone from '../ui/Lone.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { bestOn, ownHour } from '../desk/craft';
 	import { date, dayNamed, daysTo, hour, plural, upper } from '../desk/said';
@@ -85,7 +86,7 @@
 {/snippet}
 
 {#snippet free(day: number)}
-	<button type="button" class="slot" onclick={() => (shell.plan = { day })}><Plus size={15} strokeWidth={2} /><span>{ownHour('TikTok', desk.data.posts) !== undefined ? 'Tu mejor hora' : 'Buena hora'}:<br /><strong class="figures">{hour(slot(day))}</strong></span></button>
+	<button type="button" class="slot" onclick={() => (shell.plan = { day })}><Plus size={15} strokeWidth={2} /><span>{ownHour('TikTok', desk.data.posts) !== undefined ? 'Tu mejor hora' : 'Buena hora'}:{' '}<br /><strong class="figures">{hour(slot(day))}</strong></span></button>
 {/snippet}
 
 <div class="scroll">
@@ -98,7 +99,7 @@
 			<button type="button" class="tool" aria-label="Siguiente" title="Siguiente" onclick={() => go(1)}><ChevronRight size={18} strokeWidth={1.75} /></button>
 			<h2 class="part-title">{title}</h2>
 			{#if !now || (shell.phone.current && chosen.away)}<Button size="small" label="Hoy" onclick={() => (from = midnight(Date.now()))} />{/if}
-			<span class="which"><Segments bind:value={view} options={[{ value: 'semana', label: 'Semana' }, { value: 'mes', label: 'Mes' }]} label="Cuánto se ve" size="small" /></span>
+			<span class="which"><Lone><Segments bind:value={view} options={[{ value: 'semana', label: 'Semana' }, { value: 'mes', label: 'Mes' }]} label="Cuánto se ve" size="small" /></Lone></span>
 		</div>
 
 		{#if shell.phone.current}

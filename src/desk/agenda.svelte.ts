@@ -32,6 +32,8 @@ class Agenda {
 	readonly #turns = new Map<string, number>();
 	readonly #busy = new Set<string>();
 	readonly #notes = new Map<string, { note?: Note; text: string; at: number }>();
+	/** Cuándo se repasó el canal para la memoria de cada bot. */
+	readonly #weighed = new Map<string, number>();
 	#stopped = true;
 
 	readonly #all = $derived(desk.data.team.flatMap(({ id }) => (this.#views.get(id)?.entries ?? []).filter(ours).map((one) => jobOf(id, one))));
@@ -245,9 +247,11 @@ class Agenda {
 		if (wanted !== core.rules.trim() && lines.some((one) => one.trim().startsWith(ruleMark)) !== needs) await heart.rule(bot, wanted).catch(() => undefined);
 
 		let had = this.#notes.get(bot);
-		const text = needs ? noteOf($state.snapshot(desk.data) as typeof desk.data, member.does, (deed) => desk.can(bot, deed), this.desktop(bot)) : '';
+		// Escribirla pide repasar el canal: recién puesta no se cambia, y si no hay novedad basta con mirarlo de vez en cuando.
+		if (needs && had?.text && (Date.now() - had.at < 90_000 || Date.now() - (this.#weighed.get(bot) ?? 0) < 20_000)) return;
+		this.#weighed.set(bot, Date.now());
+		const text = needs ? noteOf(desk.data, member.does, (deed) => desk.can(bot, deed), this.desktop(bot)) : '';
 		if (had && had.text === text && (!text || Date.now() - had.at < 60 * 60_000)) return;
-		if (had?.text && text && Date.now() - had.at < 90_000) return;
 		if (!had) {
 			const got = await heart.mind<{ notes: Note[] }>(bot, { kind: 'list' });
 			if ('refused' in got) return;

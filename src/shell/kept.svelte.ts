@@ -1,13 +1,14 @@
 import { given } from './given.svelte.ts';
 import { heart } from './heart.svelte.ts';
-import { mark, most, split } from './parts.ts';
+import { mark, most, press, split, tight, unpress } from './parts.ts';
 
 // Lo que Autoviral guarda en botzcore, con los datos del entorno de la persona y en la máquina que los tiene: viaja con ellos y se ve igual
 // desde cualquier sitio. Va partido (parts.ts) en dos juegos: se escribe entero en el que no se usa, se comprueba y solo entonces se dice
 // que es el bueno. Un corte a medias nunca deja sin nada.
 
-type Manifest = { v: 1; slot: 'a' | 'b'; parts: number; mark: string; at: number; by: string };
-export type Read = { state: 'away' } | { state: 'none' } | { state: 'broken' } | { state: 'read'; text: string; stamp: string };
+/** `bytes`, si va comprimido (`press`): lo que ocupa así. `over`, qué había cuando se escribió. */
+type Manifest = { v: 1; slot: 'a' | 'b'; parts: number; mark: string; at: number; by: string; bytes?: number; over?: string };
+export type Read = { state: 'away' } | { state: 'none' } | { state: 'broken' } | { state: 'read'; text: string; stamp: string; over?: string };
 
 const head = 'datos';
 const me = crypto.randomUUID();
@@ -50,20 +51,22 @@ class Kept {
 		const parts = await Promise.all(Array.from({ length: now.parts }, (_, at) => given.kit!.kept.get(`${head}-${now.slot}-${at}`)));
 		const text = parts.join('');
 		if (mark(text) !== now.mark) return { state: this.near ? 'broken' : 'away' };
-		return { state: 'read', text, stamp: stampOf(now) };
+		return { state: 'read', text: now.bytes ? await unpress(text, now.bytes) : text, stamp: stampOf(now), over: now.over };
 	}
-	/** Lo guarda. Cómo quedó señalado, o por qué no se pudo. */
-	async write(text: string): Promise<{ stamp: string } | { refused: 'away' | 'full' }> {
-		const parts = split(text);
+	/** Lo guarda encima de lo que se conoce (`over`). Cómo quedó señalado, o por qué no se pudo: `moved`, si entretanto otro guardó. Se deja a medias en cuanto `still` dice que ya no vale. */
+	async write(text: string, over: string | undefined, still: () => boolean): Promise<{ stamp: string } | { refused: 'away' | 'full' | 'moved' }> {
+		let [parts, bytes] = [split(text), 0];
+		if (parts.length > tight) ({ text, bytes } = await press(text)), (parts = split(text));
 		if (parts.length > most) return { refused: 'full' };
 		const before = await this.#manifest();
-		if (before === 'away') return { refused: 'away' };
+		if (before === 'away' || !still()) return { refused: 'away' };
+		if ((before && stampOf(before)) !== over) return { refused: 'moved' };
 		const kit = given.kit!;
-		const next: Manifest = { v: 1, slot: before?.slot === 'a' ? 'b' : 'a', parts: parts.length, mark: mark(text), at: Date.now(), by: me };
+		const next: Manifest = { v: 1, slot: before?.slot === 'a' ? 'b' : 'a', parts: parts.length, mark: mark(text), at: Date.now(), by: me, ...(bytes && { bytes }), ...(over && { over }) };
 		await Promise.all(parts.map((part, at) => kit.kept.put(`${head}-${next.slot}-${at}`, part)));
 		// Guardar no avisa si falla: se vuelve a leer antes de darlo por bueno.
 		const back = await Promise.all(parts.map((_, at) => kit.kept.get(`${head}-${next.slot}-${at}`)));
-		if (back.join('') !== text) return { refused: 'away' };
+		if (back.join('') !== text || !still()) return { refused: 'away' };
 		await kit.kept.put(head, JSON.stringify(next));
 		const now = await this.#manifest();
 		return now && now !== 'away' && now.mark === next.mark ? { stamp: stampOf(now) } : { refused: 'away' };

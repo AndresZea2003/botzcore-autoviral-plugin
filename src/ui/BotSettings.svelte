@@ -10,6 +10,7 @@
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import Smile from '@lucide/svelte/icons/smile';
 	import UserMinus from '@lucide/svelte/icons/user-minus';
+	import Lone from './Lone.svelte';
 	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { areaOf, areas, deeds, doesLength, nameLength, permits, type Bot } from '../desk/types';
@@ -113,12 +114,12 @@
 						{#each deeds as deed (deed.value)}
 							<li>
 								<span><strong>{deed.label}</strong><span class="quiet">{deed.said}</span></span>
-								<Segments
+								<Lone><Segments
 									size="small"
 									label={deed.label}
 									options={permits.filter((it) => deed.value !== 'responder' || it.value !== 'solo')}
 									bind:value={() => desk.can(one.id, deed.value), (to) => desk.permit(one.id, deed.value, to)}
-								/>
+								/></Lone>
 							</li>
 						{/each}
 					</ul>

@@ -44,7 +44,8 @@ export function setting(words: string, width: number, height: number): Set[] {
 				if (widthOf(text, mid) < wants) low = mid;
 				else high = mid;
 			}
-		const stretch = Math.round(wants >= wide ? 125 : high);
+		// De tres en tres: cada anchura distinta es una letra que el navegador tiene que preparar, y la diferencia no se ve.
+		const stretch = 62 + Math.floor(((wants >= wide ? 125 : high) - 62) / 3) * 3;
 		const size = Math.min(width / widthOf(text, stretch), (each / cap) * 1.25);
 		return { text, stretch, size, fit: size * widthOf(text, stretch) > width * 0.9 };
 	});

@@ -103,13 +103,14 @@
 	onMount(() => places.watch(() => (desk.halt(), location.reload())));
 	const again = () => (void heart.start(), void desk.load());
 
-	// Lo que cambie se guarda solo; lo que cambie en otro sitio se trae al volver a esta página.
+	// Lo que cambie se guarda solo; lo que cambie en otro sitio se trae al volver a esta página, y cada poco mientras está a la vista.
 	$effect(() => desk.save());
 	$effect(() => {
-		const turned = () => (document.visibilityState === 'hidden' ? desk.leaving() : void desk.sync().catch(() => undefined));
+		const turned = () => (document.visibilityState === 'hidden' ? desk.leaving() : desk.look());
+		const looking = setInterval(() => document.visibilityState === 'visible' && desk.look(), 20_000);
 		addEventListener('pagehide', desk.leaving);
 		document.addEventListener('visibilitychange', turned);
-		return () => (desk.leaving(), removeEventListener('pagehide', desk.leaving), document.removeEventListener('visibilitychange', turned));
+		return () => (clearInterval(looking), desk.leaving(), removeEventListener('pagehide', desk.leaving), document.removeEventListener('visibilitychange', turned));
 	});
 
 	// De los bots del equipo se sigue lo que se habla, y lo que dejan se atiende según llega.
@@ -149,6 +150,7 @@
 
 	function onkeydown(event: KeyboardEvent) {
 		rememberPress(event);
+		desk.typed = Date.now();
 		if (desk.phase === 'ready' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault();
 			shell.searching = !shell.searching;

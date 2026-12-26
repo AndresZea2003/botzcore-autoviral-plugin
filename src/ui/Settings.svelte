@@ -8,6 +8,7 @@
 	import Palette from '@lucide/svelte/icons/palette';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import CircleUser from '@lucide/svelte/icons/circle-user';
+	import Lone from './Lone.svelte';
 	import { mine } from '../desk/account.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { given, signIn } from '../shell/given.svelte';
@@ -84,15 +85,15 @@
 				</fieldset>
 				<div class="part">
 					<p class="label">Claro u oscuro</p>
-					<Segments bind:value={() => mode, (to) => ((mode = to), theme.wear(to === 'system' ? undefined : to))} options={modes} label="Claro u oscuro" />
+					<Lone><Segments bind:value={() => mode, (to) => ((mode = to), theme.wear(to === 'system' ? undefined : to))} options={modes} label="Claro u oscuro" /></Lone>
 				</div>
 				<div class="part">
 					<p class="label">Fondo de los chats</p>
-					<Segments bind:value={() => (wearing.drawn ? 'dibujos' : 'liso'), (to) => (wearing.drawn = to === 'dibujos')} options={[{ value: 'dibujos', label: 'Dibujitos' }, { value: 'liso', label: 'Liso' }]} label="Fondo de los chats" />
+					<Lone><Segments bind:value={() => (wearing.drawn ? 'dibujos' : 'liso'), (to) => (wearing.drawn = to === 'dibujos')} options={[{ value: 'dibujos', label: 'Dibujitos' }, { value: 'liso', label: 'Liso' }]} label="Fondo de los chats" /></Lone>
 				</div>
 				<div class="part">
 					<p class="label">Barra y botones en el teléfono</p>
-					<Segments bind:value={() => (wearing.clear ? 'liquido' : 'solido'), (to) => (wearing.clear = to === 'liquido')} options={[{ value: 'liquido', label: 'Cristal líquido' }, { value: 'solido', label: 'Sólidos' }]} label="Barra y botones en el teléfono" />
+					<Lone><Segments bind:value={() => (wearing.clear ? 'liquido' : 'solido'), (to) => (wearing.clear = to === 'liquido')} options={[{ value: 'liquido', label: 'Cristal líquido' }, { value: 'solido', label: 'Sólidos' }]} label="Barra y botones en el teléfono" /></Lone>
 				</div>
 				<p class="quiet">Se guarda en este aparato.</p>
 			</div>
@@ -101,7 +102,7 @@
 			<div class="parts">
 				<div class="part">
 					<p class="label">Dónde está todo</p>
-					<p class="quiet">Tu canal se guarda en botzcore, con el resto de tus datos, y se ve igual desde cualquier aparato tuyo.{desk.unsaved ? ' Ahora mismo hay cambios sin guardar.' : ''}</p>
+					<p class="quiet">Tu canal se guarda en botzcore, con el resto de tus datos, y se ve igual desde cualquier aparato tuyo.{desk.unsaved === 'full' ? ' Está lleno: elimina piezas o ideas viejas para seguir guardando.' : desk.unsaved ? ' Ahora mismo hay cambios sin guardar.' : ''}</p>
 				</div>
 				<div class="part">
 					<p class="label">Qué hace y qué no</p>

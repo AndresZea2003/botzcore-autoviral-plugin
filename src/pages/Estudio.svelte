@@ -6,6 +6,8 @@
 	import Thumb from '../ui/Thumb.svelte';
 	import Head from '../ui/Head.svelte';
 	import NetMark from '../ui/NetMark.svelte';
+	import { Few } from '../ui/few.svelte';
+	import More from '../ui/More.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import Studio from '../ui/Studio.svelte';
 	import { at, page } from '../shell/route.svelte';
@@ -14,6 +16,7 @@
 	const piece = $derived(desk.piece(page.url.searchParams.get('pieza')));
 	const order = ['edicion', 'grabacion', 'guion', 'lista', 'idea'];
 	const all = $derived([...desk.making].sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage)));
+	const some = new Few(() => all, 30);
 </script>
 
 {#if piece}{#key piece.id}<Studio {piece} />{/key}
@@ -25,15 +28,16 @@
 			</Head>
 			{#if all.length}
 				<ul>
-					{#each all as one (one.id)}
+					{#each some.list as one (one.id)}
 						<li><a href={at(`/estudio?pieza=${one.id}`)}>
 							<span class="cover"><Thumb piece={one} tall /></span>
 							<strong class="clamp2">{one.title}</strong>
 							<span class="under"><span class="quiet">{stageName(one.stage)}</span><span class="marks">{#each one.versions as it (it.net)}<NetMark net={it.net} size={16} />{/each}</span></span>
 						</a></li>
 					{/each}
-					<li><button type="button" class="blank" onclick={() => (shell.piece = {})}><Plus size={26} strokeWidth={1.5} />Nueva pieza</button></li>
+					{#if !some.more}<li><button type="button" class="blank" onclick={() => (shell.piece = {})}><Plus size={26} strokeWidth={1.5} />Nueva pieza</button></li>{/if}
 				</ul>
+				<More of={some} />
 			{:else}<Blank title="Nada en el estudio">Empieza una pieza, o conviértela desde una idea.{#snippet actions()}<Button look="primary" icon={Plus} label="Nueva pieza" onclick={() => (shell.piece = {})} />{/snippet}</Blank>{/if}
 		</div>
 	</div>

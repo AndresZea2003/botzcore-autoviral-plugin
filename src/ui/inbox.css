@@ -219,7 +219,8 @@
 	&:hover {
 		background-color: color-mix(in oklab, var(--color-ink) 5%, transparent);
 	}
-	&[aria-pressed='true'] {
+	&[aria-pressed='true'],
+	&[aria-current] {
 		background-color: var(--ours);
 		box-shadow: none;
 		color: var(--color-ink);

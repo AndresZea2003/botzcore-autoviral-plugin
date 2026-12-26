@@ -10,6 +10,9 @@ import Tile from './Tile.svelte';
 import { wear } from './ui/looks.svelte.ts';
 import { pace } from './ui/pace.ts';
 
+/** Los estilos, en un solo sitio: nombrados en dos, al compilar quedarían escritos dos veces en el módulo. */
+const styles = () => sheet;
+
 // Autoviral es un plugin de botzcore como cualquier otro: su parte de página recibe una caja, lo que botzcore le da a todo plugin (su
 // kit) y qué enseñar de sí. Se pinta en una raíz en sombra propia, para que sus estilos no toquen los de la página ni los de la página
 // los suyos. El tema claro u oscuro sí llega de ella, porque las variables y `color-scheme` cruzan la sombra.
@@ -18,7 +21,7 @@ import { pace } from './ui/pace.ts';
 function announce() {
 	if (document.getElementById('autoviral-pagina')) return;
 	const style = Object.assign(document.createElement('style'), { id: 'autoviral-pagina' });
-	style.textContent = `${fonts}\n${(sheet.match(/@property\s+[^{]+\{[^}]*\}/g) ?? []).join('\n')}`;
+	style.textContent = `${fonts}\n${(styles().match(/@property\s+[^{]+\{[^}]*\}/g) ?? []).join('\n')}`;
 	document.head.append(style);
 }
 
@@ -30,7 +33,7 @@ function shaded(name: string) {
 	const root = host.attachShadow({ mode: 'open' });
 	// Los de cada pieza los añade Svelte detrás de estos, y así ganan a igualdad de condiciones.
 	const style = document.createElement('style');
-	style.textContent = sheet;
+	style.textContent = styles();
 	const target = Object.assign(document.createElement('div'), { className: 'autoviral' });
 	const atop = Object.assign(document.createElement('div'), { className: 'autoviral atop' });
 	root.append(style, target, atop);

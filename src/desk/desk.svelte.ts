@@ -1,4 +1,5 @@
 import { lookOf, mentionPartsOf } from '@botzcore/ui';
+import { untrack } from 'svelte';
 import { groupName, heart, plannedName, type Attached, type Said, type Talk } from '../shell/heart.svelte';
 import { kept } from '../shell/kept.svelte';
 import { merge } from '../shell/merge';
@@ -57,6 +58,12 @@ const draftKey = () => (places.at ? `${loose}:${places.at}` : loose);
 /** Hasta dónde se ha leído y atendido a un bot. */
 const heardIn = (one?: Member) => (one ? { session: one.session, heard: one.heard, seen: one.seen, calls: one.calls, emptied: one.emptied, rested: one.rested, described: one.described } : {});
 
+/** Lo que tarde más de la cuenta se da por perdido. */
+const within = <T>(wait: number, what: Promise<T>): Promise<T> => {
+	let late: ReturnType<typeof setTimeout>;
+	return Promise.race([what, new Promise<never>((_, fail) => (late = setTimeout(() => fail(new Error('Sin respuesta.')), wait)))]).finally(() => clearTimeout(late));
+};
+
 class Desk {
 	data = $state<Data>(blank());
 	/** Por dónde va traer lo guardado: aún no se sabe, la máquina que lo tiene no contesta, está dañado, o listo. */
@@ -78,7 +85,20 @@ class Desk {
 	#saved = '';
 	#stamp?: string;
 	#timer?: ReturnType<typeof setTimeout>;
+	/** Cada vez que toca leerlo entero, y la última en que se leyó. */
+	#turn = $state(0);
+	#read = -1;
+	/** Si se está pendiente de cualquier cambio. */
+	#alert = false;
+	/** Si se quiso guardar mientras ya se estaba guardando. */
+	#missed = false;
+	/** Cuándo se tecleó lo último, para no guardar a mitad de una palabra. */
+	typed = 0;
 	#busy?: Promise<void>;
+	/** Qué guardado está en marcha: uno que se dio por perdido no sigue si contestan tarde. */
+	#going = 0;
+	/** Lo que había antes de lo último que se guardó. */
+	#under?: { stamp?: string; text: string };
 	#loading?: Promise<void>;
 	/** Se está pasando a otro proyecto: de aquí ya no se escribe nada. */
 	#left = false;
@@ -118,7 +138,7 @@ class Desk {
 				// De otro proyecto: se queda para él.
 				if (!same && key === loose) continue;
 				localStorage.removeItem(key);
-				if (same) this.data = there ? merge(JSON.parse(left.base) as Data, ours, $state.snapshot(this.data) as Data) : { ...blank(), ...ours };
+				if (same) this.data = there ? merge(JSON.parse(left.base) as Data, ours, this.#copy()) : { ...blank(), ...ours };
 			} catch {
 				// No se entiende: vale lo guardado.
 			}
@@ -156,45 +176,77 @@ class Desk {
 	/** Al final no se cambió: se sigue como antes. */
 	stay() {
 		this.#left = false;
-		this.save();
+		this.#turn++;
 	}
 	/** Empieza de cero, cuando lo guardado no se puede leer. */
 	renew() {
 		this.#take(blank());
 		this.phase = 'ready';
 	}
-	/** Guarda en cuanto haya un respiro. */
+	/**
+	 * Guarda en cuanto haya un respiro. Se llama dentro de un efecto. Enterarse de cualquier cambio pide leerlo todo, que en un canal grande
+	 * cuesta: se lee una vez y, al primer cambio, se deja de mirar hasta que toque guardar. Así escribir no lo vuelve a leer a cada letra.
+	 */
 	save() {
+		const turn = this.#turn;
+		if (this.phase !== 'ready' || this.#left) return;
+		if (turn === this.#read) {
+			this.#alert = false;
+			return this.#soon();
+		}
+		this.#read = turn;
+		this.#alert = true;
 		const text = JSON.stringify(this.data);
-		if (this.phase !== 'ready' || this.#left || text === this.#saved) return;
+		if (text !== this.#saved) untrack(() => void this.flush(text));
+	}
+	#soon(wait = 1200, since = Date.now()) {
 		clearTimeout(this.#timer);
-		this.#timer = setTimeout(() => void this.flush(), 1200);
+		this.#timer = setTimeout(() => (Date.now() - this.typed < 700 && Date.now() - since < 6000 ? this.#soon(300, since) : this.#turn++), wait);
 	}
 	/** Guarda ya lo que esté pendiente. */
-	flush(): Promise<void> {
+	flush(text?: string): Promise<void> {
 		clearTimeout(this.#timer);
-		return (this.#busy ??= this.#flush().catch(() => this.#later('away')).finally(() => (this.#busy = undefined)));
+		if (this.#busy) this.#missed = true;
+		return (this.#busy ??= this.#flush(text).catch(() => this.#later('away')).finally(() => {
+			this.#busy = undefined;
+			// Lo que cambie desde aquí se tiene que volver a notar.
+			if (!this.#alert || this.#missed) this.#turn++;
+			this.#missed = false;
+		}));
 	}
 	#later(why: 'away' | 'full') {
 		this.unsaved = why;
 		clearTimeout(this.#timer);
 		this.#timer = setTimeout(() => void this.flush(), 8000);
 	}
-	async #flush() {
+	async #flush(text = JSON.stringify(this.data)) {
 		if (this.phase !== 'ready' || this.#left) return;
-		if (JSON.stringify(this.data) === this.#saved) return void (this.unsaved = undefined);
+		if (text === this.#saved) return void (this.unsaved = undefined);
 		if (!kept.near) return this.#later('away');
-		if (!(await this.sync())) return this.#later('away');
+		const before = this.#stamp;
+		const going = ++this.#going;
+		// Las pestañas de un mismo navegador, de una en una. Y si no contestan, no se espera para siempre: se dice y se vuelve a intentar.
+		const put = () => within(15_000, this.#place(text, before, () => going === this.#going && !this.#left)).finally(() => going === this.#going && this.#going++);
+		await (navigator.locks ? navigator.locks.request(`autoviral:guardar:${draftKey()}`, put) : put());
+	}
+	/** `before`, qué había guardado cuando se escribió `text`. */
+	async #place(text: string, before: string | undefined, still: () => boolean): Promise<void> {
+		if (!(await this.sync())) return still() ? this.#later('away') : undefined;
 		// Lo primero que se guarda en un proyecto no tiene con qué compararse: se mira que el navegador siga en él.
 		if (!this.#stamp && !(await places.still())) return this.#later('away');
-		if (this.#left) return;
-		const text = JSON.stringify(this.data);
-		const did = await kept.write(text);
-		if ('refused' in did) return this.#later(did.refused);
+		if (!still()) return;
+		// Se juntó con lo de otro sitio.
+		if (this.#stamp !== before) text = JSON.stringify(this.data);
+		const under = { stamp: this.#stamp, text: this.#saved };
+		const did = await kept.write(text, under.stamp, still);
+		if (!still()) return;
+		if ('refused' in did) return did.refused === 'moved' ? this.#place(JSON.stringify(this.data), this.#stamp, still) : this.#later(did.refused);
+		this.#under = under;
 		this.#saved = text;
 		this.#stamp = did.stamp;
 		this.unsaved = undefined;
-		this.save();
+		// Otro aparato pudo guardar en el mismo instante, sin ver esto: se mira enseguida, para juntarlo.
+		setTimeout(this.look, 1500);
 	}
 	/** Si se guardó algo desde otro sitio, lo junta con lo de aquí. Si se puede seguir guardando. */
 	async sync(): Promise<boolean> {
@@ -206,13 +258,18 @@ class Desk {
 		if (got.state !== 'read') return false;
 		const there = { ...blank(), ...(JSON.parse(got.text) as Data) };
 		if (there.id === this.data.id) {
-			this.data = merge(JSON.parse(this.#saved) as Data, $state.snapshot(this.data) as Data, there);
+			// Lo escribió sin haber visto lo último de aquí: se compara con lo que los dos conocían, o lo de aquí parecería quitado.
+			const apart = !!got.over && got.over === this.#under?.stamp;
+			this.data = merge(JSON.parse(apart ? this.#under!.text : this.#saved) as Data, this.#copy(), there);
+			this.#under = undefined;
 			this.last = undefined;
 			this.#saved = got.text;
 			this.#stamp = got.stamp;
 		} else this.#take(there, got.stamp);
 		return true;
 	}
+	/** Trae lo que se guardó desde otro sitio, si no se está guardando ya. */
+	look = () => void (this.#busy ?? this.sync().catch(() => false));
 	/** Al irse de la página: lo que falte por guardar se deja a mano para la próxima vez. */
 	leaving = () => {
 		if (this.phase !== 'ready' || JSON.stringify(this.data) === this.#saved) return;
@@ -221,9 +278,11 @@ class Desk {
 		void this.flush().then(() => JSON.stringify(this.data) === this.#saved && localStorage.removeItem(draftKey()));
 	};
 
+	/** Todo, suelto de lo que se vigila. Por su texto: `$state.snapshot` tarda cinco veces más en un canal grande. */
+	#copy = () => JSON.parse(JSON.stringify(this.data)) as Data;
 	/** Hace algo que se puede deshacer, y dice qué fue. */
 	#act(said: string, change: () => void) {
-		const before = $state.snapshot(this.data) as Data;
+		const before = this.#copy();
 		change();
 		this.last = { said, before };
 	}
@@ -834,7 +893,7 @@ class Desk {
 				if (them.sessions[id] !== session) them.sessions[id] = session;
 			} else if (now && now.session !== session) now.session = session;
 			this.#sent[at] = this.talkOf(id, room)?.ended ?? 0;
-			await heart.say(id, session, compose(text, $state.snapshot(this.data) as Data, bot, (deed) => this.can(id, deed), mark, more), files);
+			await heart.say(id, session, compose(text, this.data, bot, (deed) => this.can(id, deed), mark, more), files);
 			return true;
 		} catch (error) {
 			delete this.#sent[at];

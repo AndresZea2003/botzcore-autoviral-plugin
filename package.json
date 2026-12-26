@@ -5,8 +5,8 @@
 	"scripts": {
 		"dev": "bun scripts/dev.ts",
 		"build": "vite build",
-		"test": "bun test src",
-		"check": "svelte-check --tsconfig ./tsconfig.json && bun test src && vite build --bypass-lock && botzcore plugin check",
+		"test": "bun test src scripts",
+		"check": "svelte-check --tsconfig ./tsconfig.json && bun test src scripts && vite build --bypass-lock && botzcore plugin check",
 		"pack": "vite build --bypass-lock && botzcore plugin pack"
 	},
 	"devDependencies": {

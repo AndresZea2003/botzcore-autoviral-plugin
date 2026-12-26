@@ -8,6 +8,12 @@
 	// La cabecera de una pantalla: su nombre, lo que hay que saber de ella y, a su derecha, lo que se hace. En el teléfono, además, el paso a
 	// las otras pantallas de su grupo, que en la pantalla grande están en el lateral.
 	let { title, group, children, said }: { title: string; group?: string; children?: Snippet; said?: Snippet } = $props();
+	/** Deja a la vista el nombre de donde se está. Más de una vez: al cambiar de pantalla botzcore mueve la página de sitio, y lo recién puesto se pierde. */
+	function shown(node: HTMLElement) {
+		const nav = node.parentElement!;
+		const tries = [0, 120, 350].map((wait) => setTimeout(() => (nav.scrollLeft = node.offsetLeft - (nav.clientWidth - node.offsetWidth) / 2), wait));
+		return () => tries.forEach(clearTimeout);
+	}
 	const ways = $derived(shell.phone.current ? groups(desk).find((one) => one.name === group)?.ways : undefined);
 </script>
 
@@ -15,7 +21,7 @@
 	{#if ways}
 		<nav aria-label={group}>
 			{#each ways as way (way.href)}
-				<a class="chip" href={at(way.href)} aria-current={page.url.pathname === way.href ? 'page' : undefined} {@attach (node) => { if (page.url.pathname === way.href) node.parentElement!.scrollLeft = node.offsetLeft - (node.parentElement!.clientWidth - node.offsetWidth) / 2; }}>{way.name}{#if way.badge && way.many}<span class="figures">{way.many}</span>{/if}</a>
+				<a class="chip" href={at(way.href)} aria-current={page.url.pathname === way.href ? 'page' : undefined} {@attach (node) => (page.url.pathname === way.href ? shown(node) : undefined)}>{way.name}{#if way.badge && way.many}<span class="figures">{way.many}</span>{/if}</a>
 			{/each}
 		</nav>
 	{/if}

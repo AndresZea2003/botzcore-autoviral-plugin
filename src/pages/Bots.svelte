@@ -14,6 +14,8 @@
 	const order = (bot: Parameters<typeof areaOf>[0]) => areas.findIndex((one) => one.value === areaOf(bot));
 	const bots = $derived([...desk.bots].sort((a, b) => order(a) - order(b)).map((bot) => ({ bot, asks: desk.data.proposals.filter((one) => one.bot === bot.id).length })));
 	const chosen = $derived(desk.bots.find((one) => one.id === page.url.searchParams.get('bot')));
+	/** El que se tiene debajo. Solo se mueve ese, o el que trabaja: animarlos a todos gastaba un tercio del procesador con la pantalla quieta. */
+	let near = $state<string>();
 </script>
 
 <div class="scroll">
@@ -31,9 +33,9 @@
 			</Head>
 			<ul>
 				{#each bots as { bot, asks } (bot.id)}
-					<li class="sheet">
+					<li class="sheet" onpointerenter={() => (near = bot.id)} onpointerleave={() => (near = undefined)}>
 						<a class="bot" href={at(`/bots?bot=${bot.id}`)}>
-							<span class={['face', { away: bot.paused || !bot.here }]}><Avatar avatar={bot.look} seed={seedOf(bot.id)} size={64} mood={desk.showing(bot.id)?.mood ?? 'idle'} quiet still={bot.paused || !bot.here} /></span>
+							<span class={['face', { away: bot.paused || !bot.here }]}><Avatar avatar={bot.look} seed={seedOf(bot.id)} size={64} mood={desk.showing(bot.id)?.mood ?? 'idle'} quiet still={bot.paused || !bot.here || (near !== bot.id && !desk.showing(bot.id))} /></span>
 							<span class="who">
 								<strong class="cut">{bot.name}</strong>
 								<span class="quiet cut">{bot.does || areaName(areaOf(bot))}</span>

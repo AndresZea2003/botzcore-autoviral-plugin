@@ -5,6 +5,7 @@
 	import Team from '@lucide/svelte/icons/bot-message-square';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import { untrack } from 'svelte';
+	import Lone from './Lone.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { moment } from '../desk/said';
 	import { stages, type Net, type Piece, type Stage } from '../desk/types';
@@ -52,13 +53,13 @@
 		<input class="title page-title" aria-label="Título de la pieza" bind:value={piece.title} maxlength="120" autocomplete="off" />
 		<div class="does">
 			<span class="stage"><Select value={piece.stage} options={stages.map(({ value, label }) => ({ value, label }))} label="Etapa" onchange={(to) => desk.move(piece.id, to as Stage)} /></span>
-			<Button look="primary" icon={CalendarPlus} label={coming.length ? moment(coming[0].at) : 'Programar'} title={coming.length ? 'Cambiar cuándo sale' : undefined} onclick={() => (shell.plan = { piece: piece.id })} />
+			<Button look="primary" icon={CalendarPlus} label={coming.length ? (shell.phone.current ? moment(coming[0].at).replace(/^\S+ (?=\d)/, '') : moment(coming[0].at)) : 'Programar'} title={coming.length ? 'Cambiar cuándo sale' : undefined} onclick={() => (shell.plan = { piece: piece.id })} />
 			<ActionMenu label="Opciones de la pieza" acts={options.flat()} onact={act} />
 		</div>
 	</header>
 	<div class="work">
 		<div class="sheet window">
-			<div class="tabs"><Segments bind:value={() => shown as Tab, (to) => (tab = to)} options={tabs} label="Qué se edita" /></div>
+			<div class="tabs"><Lone><Segments bind:value={() => shown as Tab, (to) => (tab = to)} options={tabs} label="Qué se edita" /></Lone></div>
 			<div class="scroll body">
 				{#if shown === 'guion'}<Scripting {piece} />{:else if shown === 'textos'}<Texts {piece} bind:net />{:else if shown === 'portada'}<CoverEdit {piece} />{:else}{@render preview()}{/if}
 			</div>
@@ -179,7 +180,8 @@
 			flex: 1 1 100%;
 
 			& > :global(.settings-button) {
-				flex: 1;
+				flex: 1 1 auto;
+				min-width: 0;
 				justify-content: center;
 			}
 		}

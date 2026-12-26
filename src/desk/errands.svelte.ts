@@ -114,7 +114,7 @@ class Errands {
 		this.#alive();
 		const session = await heart.converse(bot, conversation);
 		this.#session = { bot, id: session };
-		let next = opening({ net, way, ask: what.ask, file: what.file?.name }, $state.snapshot(desk.data), this.#told(now, page));
+		let next = opening({ net, way, ask: what.ask, file: what.file?.name }, desk.data, this.#told(now, page));
 		for (let turn = 0, lost = 0; turn < most; turn++) {
 			now.phase = 'pensando';
 			const got = heard(await this.#reply(bot, session, next));

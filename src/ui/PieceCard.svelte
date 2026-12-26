@@ -7,7 +7,7 @@
 	import { desk } from '../desk/desk.svelte';
 	import { daysTo, due, moment } from '../desk/said';
 	import { stages, type Piece, type Stage } from '../desk/types';
-		import Face from './Face.svelte';
+	import Face from './Face.svelte';
 	import NetMark from './NetMark.svelte';
 	import { shell } from './shell.svelte';
 	import Thumb from './Thumb.svelte';

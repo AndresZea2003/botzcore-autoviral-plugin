@@ -49,12 +49,13 @@
 	}
 </script>
 
-<Modal open={!!shell.plan} title="Programar" width="40rem" onclose={shut}>
+<Modal open={!!shell.plan} title="Programar" width={choices.length ? '40rem' : '26rem'} onclose={shut}>
+	{#if !choices.length}<p class="quiet">Primero hace falta una pieza: lo que vas a publicar.</p>{:else}
 	<form id="cuando" class="plan" onsubmit={done}>
 		<div class="art">{#if piece}<Cover cover={piece.cover} stamp={sealed ? 'Programado' : undefined} />{/if}</div>
 		<div class="form">
 			<TextField label="Pieza" group>
-				{#if choices.length}<Select value={chosen} options={choices} label="Qué pieza sale" onchange={(id) => fill(id, shell.plan?.day)} />{:else}<p class="quiet">No hay ninguna pieza en el tablero.</p>{/if}
+				<Select value={chosen} options={choices} label="Qué pieza sale" onchange={(id) => fill(id, shell.plan?.day)} />
 			</TextField>
 			<ul>
 				{#each nets as { value: net } (net)}
@@ -80,10 +81,12 @@
 			</p>
 		</div>
 	</form>
+	{/if}
 	{#snippet ends()}
 		{#if desk.comingOf(chosen).length}<span class="quit"><Button label="Quitar las fechas" onclick={() => { const id = chosen; shut(); desk.schedule(id, []); }} /></span>{/if}
 		<Button label="Cancelar" onclick={shut} />
-		<Button type="submit" form="cuando" look="primary" label="Programar" disabled={!piece || !picked.length || past || sealed} />
+		{#if choices.length}<Button type="submit" form="cuando" look="primary" label="Programar" disabled={!piece || !picked.length || past || sealed} />
+		{:else}<Button look="primary" label="Nueva pieza" onclick={() => (shut(), (shell.piece = {}))} />{/if}
 	{/snippet}
 </Modal>
 
@@ -143,8 +146,9 @@
 			min-height: 4rem;
 		}
 		.at input {
-			width: 12.5rem;
+			width: 13.75rem;
 			min-height: 2.25rem;
+			padding-inline: 0.5rem;
 		}
 	}
 </style>

@@ -3,10 +3,12 @@
 	import { eased } from '@botzcore/ui/look';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { flip } from 'svelte/animate';
+	import Lone from '../ui/Lone.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { stages, type Stage } from '../desk/types';
 	import Head from '../ui/Head.svelte';
 	import PieceCard from '../ui/PieceCard.svelte';
+	import { near } from '../ui/near';
 	import { shell } from '../ui/shell.svelte';
 	import { at } from '../shell/route.svelte';
 
@@ -15,6 +17,10 @@
 	let whose = $state('todas');
 	const owners = $derived([{ value: 'todas', label: 'Todas' }, { value: 'yo', label: 'Tuyas' }, ...desk.bots.filter((bot) => desk.making.some((one) => one.owner === bot.id)).map(({ id, name }) => ({ value: id, label: name }))]);
 	const lanes = $derived(stages.map((stage) => ({ ...stage, pieces: desk.making.filter((one) => one.stage === stage.value && (whose === 'todas' || one.owner === whose)).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || b.since - a.since) })));
+
+	/** Cuántas se pintan de cada etapa: las demás, al acercarse a ellas. */
+	const seen = $state<Partial<Record<Stage, number>>>({});
+	const batch = 7;
 
 	// En el teléfono se ve una etapa cada vez: se pasa de una a otra deslizando, o por su nombre.
 	let board = $state<HTMLElement>();
@@ -38,7 +44,7 @@
 <div class="board-page">
 	<div class="top">
 		<Head title="Tablero" group="Crear">
-			{#if owners.length > 2 && !shell.phone.current}<Segments bind:value={whose} options={owners} label="De quién son" size="small" />{/if}
+			{#if owners.length > 2 && !shell.phone.current}<Lone><Segments bind:value={whose} options={owners} label="De quién son" size="small" /></Lone>{/if}
 			<span class="by-top"><Button look="primary" size="small" icon={Plus} label="Nueva pieza" onclick={() => (shell.piece = {})} /></span>
 		</Head>
 	</div>
@@ -63,11 +69,12 @@
 				>
 					<h2 class="part-title"><span class="cut">{lane.label}</span><span class="count figures">{lane.pieces.length}</span></h2>
 					<div class="cards">
-						{#each lane.pieces as piece (piece.id)}
+						{#each lane.pieces.slice(0, seen[lane.value] ?? batch) as piece (piece.id)}
 							<div animate:flip={eased(280)}><PieceCard {piece} lifted={carried === piece.id} onlift={() => (carried = piece.id)} ondrop={() => (carried = over = undefined)} /></div>
 						{:else}
 							<p class="empty">{shell.phone.current || whose !== 'todas' ? 'Nada en esta etapa.' : 'Arrastra aquí una pieza.'}</p>
 						{/each}
+						{#if lane.pieces.length > (seen[lane.value] ?? batch)}{#key seen[lane.value]}<div {@attach near(() => (seen[lane.value] = (seen[lane.value] ?? batch) + batch))}></div>{/key}{/if}
 						{#if lane.value !== 'lista'}<button type="button" class="more" aria-label="Nueva pieza en {lane.label}" onclick={() => (shell.piece = { stage: lane.value })}><Plus size={16} strokeWidth={1.75} />Añadir</button>{/if}
 					</div>
 				</section>

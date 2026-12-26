@@ -13,6 +13,7 @@
 	import Head from '../ui/Head.svelte';
 	import Month from '../ui/Month.svelte';
 	import NetMark from '../ui/NetMark.svelte';
+	import { Few } from '../ui/few.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import { given } from '../shell/given.svelte';
 	import { at as to, goto } from '../shell/route.svelte';
@@ -29,6 +30,8 @@
 
 	let order = $state<'fecha' | 'vistas' | 'guardados'>('fecha');
 	const ranked = $derived([...all].sort((a, b) => (order === 'vistas' ? b.views - a.views : order === 'guardados' ? b.saves / Math.max(1, b.views) - a.saves / Math.max(1, a.views) : b.at - a.at)));
+	/** Aquí se piden a mano: debajo de la lista hay más que ver, y si creciera sola no se llegaría nunca. */
+	const [posts, unsaid] = [new Few(() => ranked, 12), new Few(() => blanks, 6)];
 	const most = $derived(Math.max(1, ...all.map((one) => one.views)));
 
 	let net = $state<Net | 'todas'>('todas');
@@ -57,10 +60,11 @@
 		<section class="sheet part" aria-labelledby="sin-cifras">
 			<header><div><h2 class="part-title" id="sin-cifras">Sin cifras</h2></div></header>
 			<ul class="posts">
-				{#each blanks as one (one.piece.id)}
+				{#each unsaid.list as one (one.piece.id)}
 					<li class="blank"><span class="art"><Cover cover={one.piece.cover} /></span><span class="lines-of"><strong class="cut">{one.piece.title}</strong><span class="quiet cut">{date(one.at)}</span></span><Button size="small" look="bordered" icon={PencilLine} label="Anotar" onclick={() => (shell.noting = one.piece.id)} /></li>
 				{/each}
 			</ul>
+			{#if unsaid.more}<div class="rest"><Button size="small" label="Ver más" onclick={unsaid.grow} /></div>{/if}
 		</section>
 	{/if}
 {/snippet}
@@ -111,7 +115,7 @@
 					<div class="pick"><Select bind:value={order} options={[{ value: 'fecha', label: 'Lo último' }, { value: 'vistas', label: 'Lo más visto' }, { value: 'guardados', label: 'Lo más guardado' }]} label="En qué orden" /></div>
 				</header>
 				<ul class="posts">
-					{#each ranked as one (one.piece.id)}
+					{#each posts.list as one (one.piece.id)}
 						<li><button type="button" class={{ current: shell.out === one.piece.id }} onclick={() => shell.show(one.piece.id)}>
 							<span class="art"><Cover cover={one.piece.cover} /></span>
 							<span class="lines-of"><strong class="cut">{one.piece.title}</strong><span class="quiet cut">{date(one.at)}{one.piece.series ? `, ${one.piece.series}` : ''}</span></span>
@@ -120,6 +124,7 @@
 						</button></li>
 					{/each}
 				</ul>
+				{#if posts.more}<div class="rest"><Button size="small" label="Ver más" onclick={posts.grow} /></div>{/if}
 			</section>
 
 			<div class="halves">
@@ -148,6 +153,11 @@
 </div>
 
 <style>
+	.rest {
+		display: grid;
+		justify-items: center;
+		padding: 0.5rem;
+	}
 	.none,
 	.none + .part {
 		margin-bottom: 1rem;

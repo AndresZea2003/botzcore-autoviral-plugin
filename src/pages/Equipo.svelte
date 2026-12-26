@@ -7,6 +7,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import Phone from '@lucide/svelte/icons/phone';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Lone from '../ui/Lone.svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { clock } from '../desk/said';
 	import { at, goto, page } from '../shell/route.svelte';
@@ -64,7 +65,7 @@
 					<h1 class="page-title">Equipo</h1>
 					<span class="by-top"><Options label="Añadir al equipo" groups={[[{ value: 'bot', label: 'Sumar un bot', icon: Team }, { value: 'grupo', label: 'Nuevo grupo', icon: Users }]]} onact={(what) => (shell.making = what as 'bot' | 'grupo')}>{#snippet trigger()}<Plus size={18} strokeWidth={1.75} />{/snippet}</Options></span>
 				</header>
-				<div class="views"><Segments size="small" bind:value={view} options={[{ value: 'chats', label: 'Chats' }, { value: 'llamadas', label: 'Llamadas' }]} label="Qué se ve" /></div>
+				<div class="views"><Lone><Segments size="small" bind:value={view} options={[{ value: 'chats', label: 'Chats' }, { value: 'llamadas', label: 'Llamadas' }]} label="Qué se ve" /></Lone></div>
 				{#if view === 'llamadas'}
 					<ul>
 						{#each calls as { room, one } (one.id)}

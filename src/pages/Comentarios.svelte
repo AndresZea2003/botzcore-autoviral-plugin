@@ -10,6 +10,8 @@
 	import { plain } from '../ui/plain';
 	import { asks, send } from '../ui/sending';
 	import Download from '@lucide/svelte/icons/download';
+	import { Few } from '../ui/few.svelte';
+	import More from '../ui/More.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import { slide } from '../ui/slide';
 	import { groups } from '../ui/ways';
@@ -35,6 +37,7 @@
 		// El que está abierto sigue en la lista aunque ya se haya contestado: que no se vaya de debajo de la mano.
 		return desk.comments.filter((one) => (cut.has(one) || (one.id === con && which === 'pendientes')) && words.every((word) => plain(`${one.who} ${one.text} ${one.net} ${desk.piece(one.piece)?.title ?? ''}`).includes(word)));
 	});
+	const some = new Few(() => listed, 30);
 	const open = $derived(chosen ? chosen : both ? listed[0] : undefined);
 	const ways = $derived(groups(desk).find((one) => one.name === 'Publicar')!.ways);
 	const bring = () => send({ ask: asks[0].ask });
@@ -52,13 +55,13 @@
 					<SearchField bind:value={asked} label="Buscar comentarios" placeholder="Buscar a alguien o algo dicho" />
 					<div class="kinds" role="group" aria-label="Cuáles se ven">
 						{#each cuts as one (one.value)}
-							{@const many = one.value === 'todo' ? 0 : desk.comments.filter(one.has).length}
+							{@const many = one.value === 'todo' ? 0 : desk.comments.filter((it) => !it.done && one.has(it)).length}
 							<button type="button" class="chip" aria-pressed={which === one.value} onclick={() => (which = one.value)}>{one.label}{#if many}<span class="figures">{many}</span>{/if}</button>
 						{/each}
 					</div>
 				</header>
 				<ul>
-					{#each listed as one (one.id)}
+					{#each some.list as one (one.id)}
 						<li>
 							<a href={at(`/comentarios?con=${one.id}`)} class={{ current: open === one, unread: !one.done }} aria-current={open === one ? 'true' : undefined}>
 								<span class="who"><Face who="alguien" name={one.who} size={44} /><span class="from"><NetMark net={one.net} size={18} /></span></span>
@@ -72,6 +75,7 @@
 					{:else}
 						<li><Blank small title={asked.trim() ? `Nada con «${asked.trim()}»` : cut.none}>{asked.trim() ? 'Busca por nombre, red o algo que se haya dicho.' : 'Lo que traigas aparecerá aquí.'}</Blank></li>
 					{/each}
+					<More of={some} />
 				</ul>
 			</div>
 			{#if open}

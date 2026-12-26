@@ -36,7 +36,7 @@
 <article class={{ inside, whole }} aria-label="Propuesta de {name}">
 	<div class={['said offer', { sheet: !inside }]}>
 		{#if !bare}<header>
-			<Face who={proposal.bot} size={26} still={inside} />
+			<Face who={proposal.bot} size={26} />
 			<strong>{name}</strong>
 			<time class="quiet" datetime={new Date(proposal.at).toISOString()}>{ago(proposal.at, Date.now())}</time>
 		</header>{/if}

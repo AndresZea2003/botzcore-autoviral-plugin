@@ -17,7 +17,7 @@ export function bestSeries(all: Outcome[], series: Series[]) {
 		.map((one) => ({ ...one, all: all.filter((it) => it.piece.series === one.name) }))
 		.filter((one) => one.all.length > 1)
 		.map((one) => ({ name: one.name, many: one.all.length, times: one.all.reduce((sum, it) => sum + it.times, 0) / one.all.length, last: one.all[0] }))
-		.filter((one) => one.times > 1)
+		.filter((one) => one.times >= 1.15)
 		.sort((a, b) => b.times - a.times)[0];
 }
 /** El comienzo que más retiene, si hay unos cuantos entre los que elegir. */

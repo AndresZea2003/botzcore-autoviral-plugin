@@ -18,6 +18,8 @@
 	import { nets, stageName } from '../desk/types';
 	import Face from '../ui/Face.svelte';
 	import NetMark from '../ui/NetMark.svelte';
+	import { Few } from '../ui/few.svelte';
+	import More from '../ui/More.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import Thumb from '../ui/Thumb.svelte';
 	import { at } from '../shell/route.svelte';
@@ -39,6 +41,8 @@
 		{ value: 'marcha' as Tab, label: 'En marcha', many: making.length }
 	]);
 	const out = $derived(desk.out.map((one) => ({ ...one, fate: desk.outcomeOf(one.piece.id) })).sort((a, b) => (tab === 'vistos' ? (b.fate?.views ?? 0) - (a.fate?.views ?? 0) : b.at - a.at)));
+	const doing = $derived(tab === 'programados' ? planned : making);
+	const [videos, ongoing] = [new Few(() => out, 30), new Few(() => doing, 30)];
 	const firstOf = (piece: string) => Math.min(...desk.comingOf(piece).map((one) => one.at));
 </script>
 
@@ -89,19 +93,20 @@
 		{#if tab === 'publicados' || tab === 'vistos'}
 			{#if out.length}
 				<ul class="videos">
-					{#each out as one (one.piece.id)}
+					{#each videos.list as one (one.piece.id)}
 						<li><button type="button" class="video" onclick={() => shell.show(one.piece.id)}><span class="cover"><Thumb piece={one.piece} tall views={one.fate?.views} /></span><strong class="clamp2">{one.piece.title}</strong><span class="quiet figures">{date(one.at)}{one.fate ? `, ${times(one.fate.times)} lo normal` : ''}</span></button></li>
 					{/each}
 				</ul>
+				<More of={videos} />
 			{:else}<div class="sheet"><Blank title="Aún no hay nada publicado">Cuando digas que algo ya salió, lo verás aquí.{#snippet actions()}<Button look="primary" icon={Plus} label="Nueva pieza" onclick={() => (shell.piece = {})} />{/snippet}</Blank></div>{/if}
 		{:else}
-			{@const list = tab === 'programados' ? planned : making}
-			{#if list.length}
+			{#if doing.length}
 				<ul class="videos">
-					{#each list as one (one.id)}
+					{#each ongoing.list as one (one.id)}
 						<li><a class="video" href={at(`/estudio?pieza=${one.id}`)}><span class="cover"><Thumb piece={one} tall /></span><strong class="clamp2">{one.title}</strong><span class="quiet figures">{tab === 'programados' ? moment(firstOf(one.id)) : stageName(one.stage)}</span></a></li>
 					{/each}
 				</ul>
+				<More of={ongoing} />
 			{:else}<div class="sheet"><Blank title={tab === 'programados' ? 'Nada programado' : 'Nada en marcha'}>{tab === 'programados' ? 'Lo que tenga fecha de salida se verá aquí.' : 'Empieza una pieza y la verás aquí mientras la haces.'}{#snippet actions()}{#if tab === 'programados'}<Button look="primary" icon={CalendarClock} label="Programar" onclick={() => (shell.plan = {})} />{:else}<Button look="primary" icon={Clapperboard} label="Nueva pieza" onclick={() => (shell.piece = {})} />{/if}{/snippet}</Blank></div>{/if}
 		{/if}
 	</div>

@@ -15,6 +15,8 @@
 	import Face from '../ui/Face.svelte';
 	import Head from '../ui/Head.svelte';
 	import NetMark from '../ui/NetMark.svelte';
+	import { Few } from '../ui/few.svelte';
+	import More from '../ui/More.svelte';
 	import { shell } from '../ui/shell.svelte';
 	import { goto } from '../shell/route.svelte';
 
@@ -44,6 +46,7 @@
 	/** Las que ya tienen imagen se ven con ella; las demás, en lista. */
 	const drawn = $derived(desk.ideas.filter((one) => one.cover));
 	const plain = $derived(desk.ideas.filter((one) => !one.cover));
+	const [toPick, withArt, listed] = [new Few(() => offers), new Few(() => drawn), new Few(() => plain, 30)];
 	const artist = $derived(desk.who('miniaturas') ?? desk.bots.find((one) => one.here));
 	/** Los que se está esperando por ideas. */
 	const thinking = $derived(desk.bots.filter((one) => shell.wished.has(one.id) && desk.doingOf(one.id)));
@@ -62,14 +65,15 @@
 				{#if offers.length}
 					<h2 class="part-title">Para elegir <span class="quiet figures">{offers.length}</span></h2>
 					<ul class="cards">
-						{#each offers as one (one.id)}
-							<li class="sheet" transition:slide={eased(220)}>
+						{#each toPick.list as one (one.id)}
+							<li class="sheet" transition:slide={eased(toPick.growing ? 0 : 220)}>
 								{#if one.idea.cover}<span class="art"><Cover cover={one.idea.cover} /></span>{/if}
 								<div class="said"><strong>{one.idea.title}</strong><p class="quiet">{one.idea.why || (one.idea.hook ? `«${one.idea.hook}»` : '')}</p></div>
 								<div class="ends"><Face who={one.bot} size={22} /><Button size="small" label="Descartar" onclick={() => desk.dismiss(one.id)} /><Button size="small" look="primary" label="Guardar" onclick={() => desk.approve(one.id)} /></div>
 							</li>
 						{/each}
 					</ul>
+					<More of={toPick} />
 				{/if}
 			</section>
 		{/if}
@@ -85,19 +89,20 @@
 			{#if desk.ideas.length}
 				{#if drawn.length}
 					<ul class="cards">
-						{#each drawn as one (one.id)}
-							<li class="sheet" transition:slide={eased(220)}>
+						{#each withArt.list as one (one.id)}
+							<li class="sheet" transition:slide={eased(withArt.growing ? 0 : 220)}>
 								<span class="art"><Cover cover={one.cover!} /></span>
 								<div class="said"><strong>{one.title}</strong>{#if one.why || one.hook}<p class="quiet clamp2">{one.why || `«${one.hook}»`}</p>{/if}</div>
 								<div class="ends"><Face who={one.by} size={22} /><Button size="small" label="Hacerla" onclick={() => make(one.id)} />{@render more(one)}</div>
 							</li>
 						{/each}
 					</ul>
+					<More of={withArt} />
 				{/if}
-				{#if plain.length}
+				{#if plain.length && !withArt.more}
 				<ul class="sheet mine">
-					{#each plain as one (one.id)}
-						<li transition:slide={eased(220)}>
+					{#each listed.list as one (one.id)}
+						<li transition:slide={eased(listed.growing ? 0 : 220)}>
 							<Face who={one.by} size={30} />
 							<div class="lines-of">
 								<strong>{one.title}</strong>
@@ -108,6 +113,7 @@
 						</li>
 					{/each}
 				</ul>
+				<More of={listed} />
 				{/if}
 			{:else}<div class="sheet"><Blank title="Ninguna idea guardada">Apúntala arriba, o pídele unas cuantas a un bot.</Blank></div>{/if}
 		</section>
@@ -196,8 +202,15 @@
 				padding-inline: 0.75rem;
 			}
 			& .ends {
-				flex-wrap: wrap;
-				padding: 0.25rem 0.375rem 0.5rem 0.75rem;
+				padding: 0.25rem 0.375rem 0.5rem;
+			}
+		}
+		/* Sin la cara de quien la trae: los dos botones caben justos. */
+		.offers .ends {
+			justify-content: space-between;
+
+			& > :global(:first-child) {
+				display: none;
 			}
 		}
 		.kept form {

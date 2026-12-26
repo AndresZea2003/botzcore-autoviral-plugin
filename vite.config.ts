@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, type Plugin } from 'vite';
+import { packed, withoutCode } from './scripts/ligero.ts';
 
 // La parte de página del plugin: un solo módulo (built/ui.js) con todo dentro, también sus estilos, que se pone en una raíz en sombra
 // propia (src/ui.ts). De él hace el CLI de botzcore lo que se publica (`bun run pack`, a dist/).
@@ -35,6 +36,7 @@ export default defineConfig({
 	define: { 'process.env.NODE_ENV': JSON.stringify('production') },
 	resolve: { dedupe: ['svelte', '@ark-ui/svelte', '@lucide/svelte'] },
 	plugins: [
+		withoutCode,
 		atop,
 		onlyUsed,
 		// La optimización de Tailwind convierte light-dark() en variables de :root, que no llegan a una raíz en sombra.
@@ -44,7 +46,9 @@ export default defineConfig({
 				css: 'injected',
 				runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 			}
-		})
+		}),
+		// Con SUELTO=1 queda sin comprimir, para depurar.
+		...(process.env.SUELTO ? [] : [packed(['page', 'tile'])])
 	],
 	build: {
 		target: 'es2023',

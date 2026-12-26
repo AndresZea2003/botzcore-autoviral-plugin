@@ -15,6 +15,12 @@ test('lo quitado aquí no vuelve, salvo que allí lo cambiaran', () => {
 	expect(merge(base, ours, { ...base, tasks: [base.tasks[0], { id: 'b', text: 'B suya' }] }).tasks).toEqual([{ id: 'b', text: 'B suya' }]);
 });
 test('sin cambios aquí, vale lo de allí', () => expect(merge(base, structuredClone(base), { ...base, name: 'Otro' })).toEqual({ ...base, name: 'Otro' }));
+test('de una misma cosa, cada lado pone los campos que tocó', () => {
+	const was = { kit: { promise: 'P', voice: ['uno'] }, pieces: [{ id: 'a', title: 'T', note: 'N', cover: { words: 'W', ink: 'rojo' } }] };
+	const ours = { kit: { promise: 'P mía', voice: ['uno'] }, pieces: [{ ...was.pieces[0], title: 'T mío', cover: { words: 'W mía', ink: 'rojo' } }] };
+	const theirs = { kit: { promise: 'P', voice: ['uno', 'dos'] }, pieces: [{ ...was.pieces[0], title: 'T suyo', note: 'N suya', cover: { words: 'W', ink: 'azul' } }] };
+	expect(merge(was, ours, theirs)).toEqual({ kit: { promise: 'P mía', voice: ['uno', 'dos'] }, pieces: [{ id: 'a', title: 'T mío', note: 'N suya', cover: { words: 'W mía', ink: 'azul' } }] });
+});
 test('partido y vuelto a juntar es lo mismo, sin romper emojis', () => {
 	const text = 'añó🎬'.repeat(9000);
 	const parts = split(text);
