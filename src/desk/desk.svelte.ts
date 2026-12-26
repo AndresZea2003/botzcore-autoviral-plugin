@@ -6,6 +6,7 @@ import { merge } from '../shell/merge';
 import { places } from '../shell/places.svelte';
 import { adapt, median } from './craft';
 import { craftOf } from './crafts';
+import { later, pause } from '../shell/pace';
 import { among, compose, given, heardFrom, noted, offered, passed, plainly, wantsScreen, type Mark } from './pact';
 import { ruleMark, silent } from './plans';
 import { brief, daysTo, due as dueOn, moment, times } from './said';
@@ -84,7 +85,7 @@ class Desk {
 	// Guardar.
 	#saved = '';
 	#stamp?: string;
-	#timer?: ReturnType<typeof setTimeout>;
+	#timer?: () => void;
 	/** Cada vez que toca leerlo entero, y la última en que se leyó. */
 	#turn = $state(0);
 	#read = -1;
@@ -171,7 +172,7 @@ class Desk {
 	/** Deja de escribir. Lo que falte por guardar se queda en este equipo al irse la página. */
 	halt() {
 		this.#left = true;
-		clearTimeout(this.#timer);
+		this.#timer?.();
 	}
 	/** Al final no se cambió: se sigue como antes. */
 	stay() {
@@ -200,12 +201,12 @@ class Desk {
 		if (text !== this.#saved) untrack(() => void this.flush(text));
 	}
 	#soon(wait = 1200, since = Date.now()) {
-		clearTimeout(this.#timer);
-		this.#timer = setTimeout(() => (Date.now() - this.typed < 700 && Date.now() - since < 6000 ? this.#soon(300, since) : this.#turn++), wait);
+		this.#timer?.();
+		this.#timer = later(() => (Date.now() - this.typed < 700 && Date.now() - since < 6000 ? this.#soon(300, since) : this.#turn++), wait);
 	}
 	/** Guarda ya lo que esté pendiente. */
 	flush(text?: string): Promise<void> {
-		clearTimeout(this.#timer);
+		this.#timer?.();
 		if (this.#busy) this.#missed = true;
 		return (this.#busy ??= this.#flush(text).catch(() => this.#later('away')).finally(() => {
 			this.#busy = undefined;
@@ -216,8 +217,8 @@ class Desk {
 	}
 	#later(why: 'away' | 'full') {
 		this.unsaved = why;
-		clearTimeout(this.#timer);
-		this.#timer = setTimeout(() => void this.flush(), 8000);
+		this.#timer?.();
+		this.#timer = later(() => void this.flush(), 8000);
 	}
 	async #flush(text = JSON.stringify(this.data)) {
 		if (this.phase !== 'ready' || this.#left) return;
@@ -246,7 +247,7 @@ class Desk {
 		this.#stamp = did.stamp;
 		this.unsaved = undefined;
 		// Otro aparato pudo guardar en el mismo instante, sin ver esto: se mira enseguida, para juntarlo.
-		setTimeout(this.look, 1500);
+		later(this.look, 1500);
 	}
 	/** Si se guardó algo desde otro sitio, lo junta con lo de aquí. Si se puede seguir guardando. */
 	async sync(): Promise<boolean> {
@@ -270,6 +271,11 @@ class Desk {
 	}
 	/** Trae lo que se guardó desde otro sitio, si no se está guardando ya. */
 	look = () => void (this.#busy ?? this.sync().catch(() => false));
+	/** Guarda lo de aquí y trae lo de otros sitios. Si se pudo. */
+	async meet(): Promise<boolean> {
+		await this.flush();
+		return !this.unsaved && (await this.sync().catch(() => false));
+	}
 	/** Al irse de la página: lo que falte por guardar se deja a mano para la próxima vez. */
 	leaving = () => {
 		if (this.phase !== 'ready' || JSON.stringify(this.data) === this.#saved) return;
@@ -294,7 +300,7 @@ class Desk {
 				const now = this.group(one.id);
 				return now ? { ...one, sessions: now.sessions, seen: now.seen, calls: now.calls } : one;
 			});
-			this.data = { ...before, team: before.team.map((one) => ({ ...one, ...heardIn(this.member(one.id)) })), groups, reacted: this.data.reacted };
+			this.data = { ...before, team: before.team.map((one) => ({ ...one, ...heardIn(this.member(one.id)) })), groups, reacted: this.data.reacted, jobs: this.data.jobs };
 		}
 		this.last = undefined;
 	}
@@ -970,7 +976,7 @@ class Desk {
 	}
 	/** Espera a que un bot acabe de contestar. */
 	async #answered(bot: string, room: string) {
-		for (let tries = 0; tries < 4800 && this.#waits(bot, room); tries++) await new Promise((done) => setTimeout(done, 250));
+		for (let tries = 0; tries < 4800 && this.#waits(bot, room); tries++) await pause(250);
 	}
 	async hush(id: string) {
 		if (this.#rounds[id]) this.#rounds[id]++;

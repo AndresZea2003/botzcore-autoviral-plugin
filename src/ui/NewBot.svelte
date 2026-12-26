@@ -8,6 +8,7 @@
 	import { describedAs } from '../desk/describe.svelte';
 	import { areas, doesLength, nameLength, type Area } from '../desk/types';
 	import { heart } from '../shell/heart.svelte';
+	import { inview } from './inview';
 	import { shell } from './shell.svelte';
 	import { goto } from '../shell/route.svelte';
 
@@ -36,7 +37,8 @@
 	let does = $state('');
 	let area = $state<Area>('ideas');
 	let field = $state<HTMLInputElement>();
-	const taken = $derived(!had && heart.bots.some((one) => one.name.toLowerCase() === name.trim().toLowerCase()));
+	// Mientras se crea, el nuevo ya está en la lista: ese no cuenta.
+	const taken = $derived(!busy && !had && heart.bots.some((one) => one.name.toLowerCase() === name.trim().toLowerCase()));
 
 	function another() {
 		look = { ...defaultLook, shape: pick(bodies, look.shape), tint: pick(colors, look.tint), eyes: Math.random() < 0.5 ? 'visor' : 'pill' };
@@ -94,9 +96,8 @@
 			open = false;
 			void goto(`/equipo?con=${id}`);
 		} catch (error) {
-			trouble = (error as Error).message;
-		} finally {
-			busy = false;
+			// Si salió bien sigue así mientras se cierra: el nuevo ya está en la lista.
+			[trouble, busy] = [(error as Error).message, false];
 		}
 	}
 </script>
@@ -130,7 +131,7 @@
 					<textarea class="settings-input" bind:value={does} rows="2" maxlength={doesLength} placeholder="Por ejemplo, prepara los directos"></textarea>
 				</TextField>
 			{/if}
-			{#if trouble || heart.link !== 'open'}<p class="late" role="status">{trouble || (heart.link === 'reaching' ? 'Buscando tus bots en botzcore…' : 'botzcore no contesta ahora.')}</p>{/if}
+			{#if trouble || heart.link !== 'open'}<p class="late" role="status" use:inview>{trouble || (heart.link === 'reaching' ? 'Buscando tus bots en botzcore…' : 'botzcore no contesta ahora.')}</p>{/if}
 		</form>
 	{/if}
 	{#snippet ends()}
@@ -138,7 +139,7 @@
 			<Button label="Empezar de cero" onclick={() => choose()} />
 		{:else}
 			<Button icon={ChevronLeft} label="Oficios" onclick={() => (step = 'oficio')} />
-			<Button type="submit" form="nuevo-bot" look="primary" label={chosen ? `Sumar a ${chosen.name}` : name.trim() ? `Crear a ${name.trim()}` : 'Crear bot'} disabled={!ready} />
+			<Button type="submit" form="nuevo-bot" look="primary" label={busy ? (chosen ? 'Sumando…' : 'Creando…') : chosen ? `Sumar a ${chosen.name}` : name.trim() ? `Crear a ${name.trim()}` : 'Crear bot'} disabled={!ready} />
 		{/if}
 	{/snippet}
 </Modal>

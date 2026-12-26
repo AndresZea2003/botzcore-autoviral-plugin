@@ -3,13 +3,15 @@
 	import { untrack } from 'svelte';
 	import { agenda } from '../desk/agenda.svelte';
 	import { desk } from '../desk/desk.svelte';
+	import { given } from '../shell/given.svelte';
 	import { rhythms, type Rhythm } from '../desk/plans';
 	import { moment } from '../desk/said';
 	import type { Area } from '../desk/types';
+	import { inview, reveal } from './inview';
 	import { shell } from './shell.svelte';
 	import { dayIn, timeIn } from './when';
 
-	// Algo que un bot hace a una hora: qué y cuándo. Queda en la agenda de botzcore, que es quien lo hace.
+	// Algo que un bot hace a una hora: qué y cuándo. Queda en la agenda de botzcore, que es quien lo hace, o en Autoviral si allí no se la aceptan.
 	const weekdays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map((label, at) => ({ value: String((at + 1) % 7), label }));
 	const hours = [1, 2, 4, 6, 12];
 	const samples: { label: string; task: string; rhythm: Rhythm; time: string; area: Area }[] = [
@@ -34,6 +36,8 @@
 	let field = $state<HTMLTextAreaElement>();
 	const spans = $derived([...new Set([...hours.map((one) => one * 60), Number(span)])].sort((a, b) => a - b).map((one) => ({ value: String(one), label: one === 60 ? 'Cada hora' : one % 60 ? `Cada ${one} minutos` : `Cada ${one / 60} horas` })));
 	const bots = $derived(desk.bots.filter((one) => one.here));
+	/** botzcore no le acepta tareas a ese bot: las lleva Autoviral, abierta. */
+	const alone = $derived(agenda.takes(bot) === false);
 
 	$effect(() => {
 		const asked = shell.job;
@@ -78,7 +82,8 @@
 	async function done(event: SubmitEvent) {
 		event.preventDefault();
 		tried = true;
-		if (wrong.task || wrong.when || wrong.until || !bot || busy) return;
+		if (wrong.task || wrong.when || wrong.until) return reveal(event.currentTarget as HTMLElement);
+		if (!bot || busy) return;
 		const [who, at] = [bot, first];
 		[busy, trouble] = [true, ''];
 		try {
@@ -117,9 +122,9 @@
 		{#if rhythm !== 'once'}
 			<TextField label="Hasta (opcional)" problem={tried ? wrong.until : undefined}><input class="settings-input until" type="date" min={dayIn(Date.now())} bind:value={until} /></TextField>
 		{/if}
-		<ul class="settings-picks"><ToggleRow name="Avisarme cuando termine" bind:checked={notify} aside="Lo que haga queda en su chat." /></ul>
-		<p class="quiet">{agenda.desktop(bot) ? 'Trabaja en su propio escritorio, con lo que tenga abierto allí.' : 'Escribe y te propone. No entra en tus redes ni publica.'}</p>
-		{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+		{#if !alone}<ul class="settings-picks"><ToggleRow name="Avisarme cuando termine" bind:checked={notify} aside="Lo que haga queda en su chat." /></ul>{/if}
+		<p class="quiet">{alone ? `Lo hará mientras tengas ${given.name} abierta, y queda en su chat. No entra en tus redes ni publica.` : agenda.desktop(bot) ? 'Trabaja en su propio escritorio, con lo que tenga abierto allí.' : 'Escribe y te propone. No entra en tus redes ni publica.'}</p>
+		{#if trouble}<p class="trouble" role="alert" use:inview>{trouble}</p>{/if}
 	</form>
 	{#snippet ends()}
 		<Button label="Cancelar" onclick={shut} />

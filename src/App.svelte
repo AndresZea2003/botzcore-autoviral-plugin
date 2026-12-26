@@ -10,6 +10,7 @@
 	import { errands } from './desk/errands.svelte';
 	import './desk/shelf.svelte';
 	import { sweep } from './desk/files';
+	import { every } from './shell/pace';
 	import Automatizaciones from './pages/Automatizaciones.svelte';
 	import Bots from './pages/Bots.svelte';
 	import Calendario from './pages/Calendario.svelte';
@@ -124,9 +125,9 @@
 	$effect(() => {
 		if (desk.phase !== 'ready') return;
 		untrack(() => desk.tick());
-		const timer = setInterval(() => desk.tick(), 15_000);
+		const rest = every(() => desk.tick(), 15_000);
 		const swept = setTimeout(() => void sweep().catch(() => undefined), 8000);
-		return () => (clearInterval(timer), clearTimeout(swept));
+		return () => (rest(), clearTimeout(swept));
 	});
 
 	// Lo que los bots hacen a una hora, que lo lleva la agenda de botzcore.

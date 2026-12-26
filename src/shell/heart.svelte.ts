@@ -1,5 +1,6 @@
 import { looksOwed, previewOf, type AccountPasskey, type AccountSession } from '@botzcore/ui';
 import { SvelteMap } from 'svelte/reactivity';
+import { pause } from './pace';
 
 // Los bots de verdad: los de la persona en botzcore, en la máquina que guarda sus datos. Se habla con ese motor como lo hace la app de
 // botzcore, con lo que ella misma reparte para eso (`/client.js`); aquí solo se le da un sitio donde Svelte se entere de cada cambio.
@@ -230,7 +231,7 @@ class Heart {
 		try {
 			for (let tries = 0; engines.data?.link !== 'open'; tries++) {
 				if (tries > 120) throw why('away');
-				await new Promise((done) => setTimeout(done, 100));
+				await pause(100);
 			}
 			const engine = engines.data;
 			// Un botzcore de antes no sabe decirlo desde aquí: se entra, como siempre.
@@ -346,11 +347,10 @@ class Heart {
 		for (let tries = 0; tries < 40; tries++) {
 			const made = this.bots.find((one) => !before.has(one.id) && one.name === name);
 			if (made) {
-				await this.look(made.id, look);
-				if (rules) await this.rule(made.id, rules);
+				await Promise.all([this.look(made.id, look), rules && this.rule(made.id, rules)]);
 				return made.id;
 			}
-			await new Promise((done) => setTimeout(done, 50));
+			await pause(50);
 		}
 		throw new Error(words('missing'));
 	}
@@ -364,7 +364,7 @@ class Heart {
 		const had = this.#opening.get(which);
 		if (had) return had;
 		const opening = (async () => {
-			for (let tries = 0; tries < 50 && !this.#listed.has(bot); tries++) await new Promise((done) => setTimeout(done, 100));
+			for (let tries = 0; tries < 50 && !this.#listed.has(bot); tries++) await pause(100);
 			const there = name === sessionName ? this.talk(bot, session) : name === plannedName ? this.named(bot, name) : this.talkIn(bot, session);
 			if (there) return there.session;
 			this.#begun = undefined;

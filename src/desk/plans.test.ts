@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { offered } from './pact';
-import { gapTask, jobOf, next, noted, noteMark, noteOf, onSchedule, ours, planOf, type Entry } from './plans';
+import { gapTask, jobOf, jobOfOwn, next, noted, noteMark, noteOf, onSchedule, onward, ours, planOf, turnOf, type Entry, type Own } from './plans';
 import { blank, type Data } from './types';
 
 const entry = (more: Partial<Entry> = {}, plan: object = {}): Entry => ({ id: 'e1', session: 's', desktop: false, phase: 'active', due: 2000, status: 'Programado', message: null, version: 'v1', ...more, plan: { task: 'Dame tres ideas', rhythm: 'daily', at: 1000, zone: 'America/Bogota', minutes: 0, until: null, contains: '', notify: true, bypass: false, grace: 180, ...plan } });
@@ -32,6 +32,16 @@ test('la próxima vez, si la suya ya pasó', () => {
 	expect(next({ rhythm: 'interval', at, minutes: 120 }, now)).toBe(new Date(2026, 0, 7, 11).getTime());
 	expect(next({ rhythm: 'daily', at, until: now }, now)).toBeUndefined();
 	expect(next({ rhythm: 'once', at: now + 1 }, now)).toBe(now + 1);
+});
+test('las que lleva Autoviral se hacen a su hora, o se dice que no', () => {
+	const at = new Date(2026, 0, 5, 9).getTime();
+	const one: Own = { id: 'o', bot: 'b', task: 'x', rhythm: 'daily', at, state: 'espera' };
+	expect([turnOf(one, at - 1), turnOf(one, at), turnOf(one, at + 4 * 3_600_000), turnOf({ ...one, state: 'pausa' }, at)]).toEqual([undefined, 'toca', 'tarde', undefined]);
+	expect(onward(one, at)).toEqual({ at: new Date(2026, 0, 6, 9).getTime(), state: 'espera', trouble: undefined });
+	expect(onward(one, at + 4 * 3_600_000)).toMatchObject({ state: 'espera', trouble: 'La última vez no se hizo a su hora' });
+	expect(onward({ ...one, rhythm: 'once' }, at)).toEqual({ at, state: 'acabada', trouble: undefined });
+	expect(onward({ ...one, rhythm: 'once' }, at + 4 * 3_600_000)).toMatchObject({ state: 'acabada', trouble: 'No se hizo a su hora' });
+	expect(jobOfOwn({ ...one, claim: 'c' }, true)).toMatchObject({ own: true, state: 'haciendo', desktop: false });
 });
 test('la memoria cabe, y lo que escribe la gente no llega a un bot con escritorio', () => {
 	const data = channel();

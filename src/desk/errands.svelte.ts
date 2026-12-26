@@ -1,5 +1,6 @@
 import { heart } from '../shell/heart.svelte';
 import { motor, Refused } from '../shell/motor.svelte';
+import { pause } from '../shell/pace';
 import { desk } from './desk.svelte';
 import { heard, opening, unseen, type End } from './errand';
 import { nets } from './nets.svelte';
@@ -19,7 +20,6 @@ const conversation = 'Autoviral: redes';
 /** Con cuántas contestaciones del bot se corta: algo no va. */
 const most = 40;
 const left = 'autoviral:encargo';
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 class Stopped extends Error {}
 
 class Errands {

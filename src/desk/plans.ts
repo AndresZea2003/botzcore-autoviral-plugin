@@ -30,9 +30,13 @@ export type Entry = {
 };
 /** Lo que la persona elige. */
 export type What = { bot: string; task: string; rhythm: Rhythm; at: number; minutes?: number; until?: number; notify?: boolean };
+/** Una tarea que lleva Autoviral, mientras está abierta: es de un bot a los que botzcore no se las acepta. */
+export type Own = What & { id: string; state: 'espera' | 'pausa' | 'acabada'; trouble?: string; /** Qué ventana la está haciendo: con varios aparatos abiertos, la hace uno. */ claim?: string };
 /** Una tarea, como se enseña. */
-export type Job = What & { id: string; session: string; state: 'espera' | 'pausa' | 'haciendo' | 'acabada'; desktop: boolean; message?: string; trouble?: string; /** La última vez no había nada que contar. */ empty?: boolean };
+export type Job = What & { /** La lleva Autoviral, no botzcore. */ own?: true; id: string; session: string; state: 'espera' | 'pausa' | 'haciendo' | 'acabada'; desktop: boolean; message?: string; trouble?: string; /** La última vez no había nada que contar. */ empty?: boolean };
 
+/** Cuántos minutos tarde se puede hacer todavía. */
+const grace = 180;
 export function planOf(what: What): Plan {
 	return {
 		task: what.task.trim().slice(0, 2000),
@@ -45,7 +49,7 @@ export function planOf(what: What): Plan {
 		contains: '',
 		notify: !!what.notify,
 		bypass: false,
-		grace: 180
+		grace
 	};
 }
 /** Si es de las que se enseñan aquí: lo que vigila, sigue o manda a otro bot se lleva en botzcore. Lo cancelado se quitó. */
@@ -77,6 +81,16 @@ export function next(what: Pick<What, 'rhythm' | 'at' | 'minutes' | 'until'>, no
 	}
 	return what.until && at.getTime() > what.until ? undefined : at.getTime();
 }
+
+/** Si a una de las de Autoviral le toca ya, o se le pasó la hora con todo cerrado. */
+export const turnOf = (one: Own, now = Date.now()): 'toca' | 'tarde' | undefined => (one.state !== 'espera' || one.at > now ? undefined : now - one.at <= grace * 60_000 ? 'toca' : 'tarde');
+/** Lo que queda de ella cuando ya le tocó: la próxima vez, o que acabó. */
+export function onward(one: Own, now = Date.now()): Pick<Own, 'at' | 'state' | 'trouble'> {
+	const at = next(one, now);
+	const missed = turnOf(one, now) === 'tarde';
+	return { at: at ?? one.at, state: at ? one.state : 'acabada', trouble: missed ? (at ? 'La última vez no se hizo a su hora' : 'No se hizo a su hora') : undefined };
+}
+export const jobOfOwn = ({ claim: _, ...one }: Own, doing: boolean): Job => ({ ...one, own: true, session: '', desktop: false, ...(doing && { state: 'haciendo' }) });
 
 /** «Cuando mañana no sale nada» se miraba con Autoviral abierta: ahora es una tarea de cada tarde. */
 export const gapTask = (does: Recipe['does']): string => (does === 'tarea' ? 'Mira si mañana sale algo. Si no sale nada, déjame una tarea para arreglarlo.' : 'Mira si mañana sale algo. Si no sale nada, busca una pieza lista y dime a qué hora sacarla.');

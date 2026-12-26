@@ -180,7 +180,7 @@
 	const enter = () => (now ? void desk.hush(room.id) : send());
 
 	const optionsOf = $derived<Option[][]>([
-		[room.name ? { value: 'editar', label: 'Editar grupo', icon: Pencil } : { value: 'ajustes', label: `Ajustes de ${title}`, icon: Settings }, ...(!room.name && agenda.works && bot?.here ? [{ value: 'programar', label: 'Programarle una tarea', icon: CalendarClock }] : []), ...(room.said.length ? [{ value: 'seleccionar', label: 'Seleccionar mensajes', icon: SquareCheck }] : [])],
+		[room.name ? { value: 'editar', label: 'Editar grupo', icon: Pencil } : { value: 'ajustes', label: `Ajustes de ${title}`, icon: Settings }, ...(!room.name && bot?.here ? [{ value: 'programar', label: 'Programarle una tarea', icon: CalendarClock }] : []), ...(room.said.length ? [{ value: 'seleccionar', label: 'Seleccionar mensajes', icon: SquareCheck }] : [])],
 		[...(room.said.length ? [{ value: 'quitar', label: 'Vaciar chat', icon: Trash, danger: true }] : []), ...(room.name ? [{ value: 'fuera', label: 'Eliminar grupo', icon: Trash, danger: true }] : [])]
 	]);
 	function onact(value: string) {

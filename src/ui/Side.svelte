@@ -3,6 +3,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { fade, fly } from 'svelte/transition';
 	import { desk } from '../desk/desk.svelte';
+	import type { Piece } from '../desk/types';
 	import { rootNow } from '../shell/stage';
 	import PostFile from './PostFile.svelte';
 	import { shell } from './shell.svelte';
@@ -11,6 +12,11 @@
 	const beside = new MediaQuery('(width >= 78rem)', true);
 	const piece = $derived(desk.piece(shell.out));
 	const open = $derived(!!piece);
+	/** Mientras se va, sigue enseñando la última. */
+	let shown = $state.raw<Piece>();
+	$effect.pre(() => {
+		if (piece) shown = piece;
+	});
 	const shut = () => shell.show();
 
 	let panel = $state<HTMLElement>();
@@ -31,8 +37,8 @@
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div class="scrim" transition:fade={eased(200)} onclick={shut}></div>
 	{/if}
-	<aside bind:this={panel} class={['side', beside.current ? 'sheet' : 'floating']} tabindex="-1" aria-label={piece?.title} transition:fly={shell.phone.current ? { x: '100%', opacity: 1, ...eased(340) } : { x: 16, ...eased(240) }}>
-		{#if piece}{#key piece.id}<PostFile {piece} onshut={shut} />{/key}{/if}
+	<aside bind:this={panel} class={['side', beside.current ? 'sheet' : 'floating']} tabindex="-1" aria-label={shown?.title} transition:fly={shell.phone.current ? { x: '100%', opacity: 1, ...eased(340) } : { x: 16, ...eased(240) }}>
+		{#if shown}{#key shown.id}<PostFile piece={shown} onshut={shut} />{/key}{/if}
 	</aside>
 {/if}
 

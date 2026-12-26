@@ -1,13 +1,16 @@
 import { untrack } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { heart, plannedName, words } from '../shell/heart.svelte';
+import { every, later, pause } from '../shell/pace';
 import { places } from '../shell/places.svelte';
 import { desk } from './desk.svelte';
-import { gapTask, jobOf, next, noted, noteMark, noteOf, onSchedule, ours, planOf, ruleMark, type Entry, type Job, type Rhythm, type What } from './plans';
+import { gapTask, jobOf, jobOfOwn, next, noted, noteMark, noteOf, onSchedule, onward, ours, planOf, ruleMark, turnOf, type Entry, type Job, type Own, type Rhythm, type What } from './plans';
 import type { Recipe } from './types';
 
 // Lo que los bots hacen a una hora es la agenda de botzcore: allí se guarda, se ve y se hace, también con Autoviral cerrada. Aquí se enseña lo
 // que hay en ella y se cambia, sin guardar otra copia. Lo que un bot deja llega a su chat como cualquier otra cosa que diga (desk.attend).
+// Hay bots a los que botzcore no les programa nada: hoy, los de otra app, o todos si no se entró por botzcore.com («missing», en
+// engine/src/server/mod.rs). Las de esos las lleva Autoviral mientras está abierta, y pasan a botzcore en cuanto las acepte.
 
 type View = { desktop: boolean; entries: Entry[] };
 type Note = { key: string; revision: string; text: string };
@@ -24,8 +27,13 @@ const refusal = (why: string): string =>
 const live = (one: Job) => one.state !== 'acabada';
 
 class Agenda {
-	/** Si botzcore las lleva aquí. Sin saberse aún, nada. */
-	works = $state<boolean>();
+	/** A qué bots les acepta tareas botzcore. De los que aún no se sabe, nada. */
+	readonly #takes = new SvelteMap<string, boolean>();
+	takes = (bot: string): boolean | undefined => this.#takes.get(bot);
+	/** Si las lleva botzcore, al menos las de alguno. Sin saberse aún, nada. */
+	readonly works = $derived(this.#takes.size ? [...this.#takes.values()].includes(true) : undefined);
+	/** De las que lleva Autoviral, las que se están haciendo. */
+	readonly #doing = new SvelteSet<string>();
 	readonly #views = new SvelteMap<string, View>();
 	readonly #looked = new Map<string, number>();
 	/** Cuántas veces se le ha pedido algo a cada bot: lo que contesta una petición vieja no vale. */
@@ -36,7 +44,10 @@ class Agenda {
 	readonly #weighed = new Map<string, number>();
 	#stopped = true;
 
-	readonly #all = $derived(desk.data.team.flatMap(({ id }) => (this.#views.get(id)?.entries ?? []).filter(ours).map((one) => jobOf(id, one))));
+	readonly #all = $derived([
+		...desk.data.team.flatMap(({ id }) => (this.#views.get(id)?.entries ?? []).filter(ours).map((one) => jobOf(id, one))),
+		...(desk.data.jobs ?? []).filter((one) => desk.member(one.bot)).map((one) => jobOfOwn(one, this.#doing.has(one.id)))
+	]);
 	/** Lo que les queda por hacer, lo que toca antes primero y lo parado al final. */
 	readonly jobs = $derived(this.#all.filter(live).sort((a, b) => Number(a.state === 'pausa') - Number(b.state === 'pausa') || a.at - b.at));
 	/** Lo último que acabó. */
@@ -45,16 +56,16 @@ class Agenda {
 	/** Si un bot tiene escritorio propio: allí lo programado se hace de verdad, no solo se escribe. */
 	desktop = (bot: string): boolean => !!this.#views.get(bot)?.desktop;
 	/** Si lo que deja se lee en su chat de aquí, o se programó en otra conversación de botzcore. */
-	here = (job: Job): boolean => this.#own(job.bot).includes(job.session);
+	here = (job: Job): boolean => !!job.own || this.#chats(job.bot).includes(job.session);
 
 	begin(): () => void {
 		this.#stopped = false;
-		desk.planner = { taskOf: this.#taskOf, gaps: (bot) => this.works === false || (!!this.works && this.desktop(bot)), rescue: this.#rescue, dismiss: this.#dismiss };
+		desk.planner = { taskOf: this.#taskOf, gaps: (bot) => this.takes(bot) === false || (!!this.takes(bot) && this.desktop(bot)), rescue: this.#rescue, dismiss: this.#dismiss };
 		const stop = heart.onAgenda((bot) => void (desk.member(bot) && this.#look(bot).catch(() => undefined)));
-		const timer = setInterval(() => untrack(() => this.#step()), 1500);
+		const rest = every(() => untrack(() => this.#step()), 1500);
 		return () => {
 			this.#stopped = true;
-			clearInterval(timer);
+			rest();
 			stop();
 		};
 	}
@@ -63,16 +74,16 @@ class Agenda {
 	};
 	#step() {
 		if (this.#stopped || heart.link !== 'open' || desk.phase !== 'ready') return;
-		if (!heart.hasAgenda) return void (this.works = false);
 		for (const { id } of desk.data.team) {
+			if (!heart.hasAgenda) this.#takes.set(id, false);
 			if (this.#busy.has(id) || !heart.bot(id)) continue;
 			this.#busy.add(id);
 			void this.#tend(id).catch(() => undefined).finally(() => this.#busy.delete(id));
 		}
 		for (const { id, rules } of heart.bots) {
-			if (desk.member(id) || this.#busy.has(id) || !rules.includes(ruleMark)) continue;
+			if (desk.member(id) || this.#busy.has(id) || this.takes(id) === false || !rules.includes(ruleMark)) continue;
 			this.#busy.add(id);
-			void this.#part(id).catch(() => undefined).finally(() => setTimeout(() => this.#busy.delete(id), 5000));
+			void this.#part(id).catch(() => undefined).finally(() => later(() => this.#busy.delete(id), 5000));
 		}
 	}
 
@@ -81,10 +92,11 @@ class Agenda {
 		this.#turns.set(bot, turn);
 		const got = await heart.agenda<View>(bot, change);
 		if ('refused' in got) {
-			if (change.kind === 'list' && got.refused !== 'away' && (got.refused === 'elsewhere' || this.works === undefined)) this.works = false;
+			// Que un bot «no está», estando en la lista, es que aquí no se le puede programar. Un corte de la línea no dice nada de eso.
+			if (change.kind === 'list' && (got.refused === 'elsewhere' || (got.refused === 'missing' && !!heart.bot(bot)) || (got.refused === 'denied' && !this.takes(bot)))) this.#takes.set(bot, false);
 			throw new Error(refusal(got.refused));
 		}
-		this.works = true;
+		this.#takes.set(bot, true);
 		if (this.#turns.get(bot) === turn && !this.#stopped) this.#views.set(bot, got.said);
 		return got.said;
 	}
@@ -92,7 +104,7 @@ class Agenda {
 		this.#looked.set(bot, Date.now());
 		// Si no contesta, se le pregunta otra vez dentro de poco.
 		return this.#ask(bot, { kind: 'list' }).catch((why) => {
-			this.#looked.set(bot, Date.now() - 37_000);
+			if (this.takes(bot) !== false) this.#looked.set(bot, Date.now() - 37_000);
 			throw why;
 		});
 	}
@@ -109,7 +121,61 @@ class Agenda {
 	/** Programa una tarea, o cambia la que se dice. Su id. */
 	async plan(what: What, id?: string): Promise<string> {
 		if (heart.link !== 'open') throw new Error(words('away'));
-		if (!heart.hasAgenda) throw new Error('Tu botzcore no tiene agenda. Actualízalo para programar tareas.');
+		const had = this.job(id);
+		if (heart.hasAgenda && this.takes(what.bot) !== false) {
+			try {
+				const made = await this.#put(what, had?.own ? undefined : id);
+				if (had?.own) this.#lose(had.id);
+				return made;
+			} catch (why) {
+				if (this.takes(what.bot) !== false) throw why;
+			}
+		}
+		const { bot, task, rhythm, at, minutes, until, notify } = what;
+		const one: Own = { id: had?.own ? had.id : crypto.randomUUID(), bot, task: task.trim().slice(0, 2000), rhythm, at, ...(rhythm === 'interval' && { minutes: Math.max(minutes ?? 60, 15) }), ...(rhythm !== 'once' && until && { until }), notify: !!notify, state: had?.state === 'pausa' ? 'pausa' : 'espera' };
+		if (had && !had.own) await this.#act(had, live(had) ? 'cancel' : 'remove');
+		// De las acabadas basta con las últimas.
+		const over = (desk.data.jobs ?? []).filter((it) => it.state === 'acabada').slice(0, -10);
+		desk.data.jobs = [...(desk.data.jobs ?? []).filter((it) => it.id !== one.id && !over.includes(it)), one];
+		return one.id;
+	}
+	/** De las que lleva Autoviral. */
+	#mine = (id: string): Own | undefined => desk.data.jobs?.find((one) => one.id === id);
+	#set(id: string, change: Partial<Own>) {
+		const one = this.#mine(id);
+		if (one) Object.assign(one, change);
+	}
+	#lose = (id: string) => void (desk.data.jobs = (desk.data.jobs ?? []).filter((one) => one.id !== id));
+	/** Se lo pide al bot, en su chat. Si se le pudo decir. */
+	async #do(id: string): Promise<boolean> {
+		const one = this.#mine(id);
+		if (!one) return false;
+		this.#doing.add(id);
+		const did = await desk.ask(one.bot, one.task, undefined, { auto: true });
+		if (!did) this.#doing.delete(id);
+		this.#set(id, { trouble: did ? undefined : 'La última vez no se le pudo pedir' });
+		return did;
+	}
+	/** Hace la que toque de un bot, de las que lleva Autoviral. Con varios aparatos abiertos, la hace el último que se la apuntó. */
+	async #due(bot: string): Promise<void> {
+		const turns = () => (desk.data.jobs ?? []).filter((one) => one.bot === bot && turnOf(one));
+		if (!turns().length || desk.member(bot)?.paused || desk.doingOf(bot) || !(await desk.meet())) return;
+		for (const { id } of turns()) {
+			const one = this.#mine(id)!;
+			const [was, late, claim] = [{ at: one.at, state: one.state, trouble: one.trouble }, turnOf(one) === 'tarde', crypto.randomUUID()];
+			this.#set(id, { ...onward(one), claim });
+			if (late) continue;
+			if (!(await desk.meet())) return this.#set(id, was);
+			await pause(2500);
+			await desk.meet();
+			if (this.#stopped || this.#mine(id)?.claim !== claim) continue;
+			await this.#do(id);
+			// Las demás, cuando acabe con esta.
+			return;
+		}
+	}
+	/** La registra en botzcore, o cambia la que se dice. */
+	async #put(what: What, id?: string): Promise<string> {
 		const had = this.job(id);
 		const view = await this.#look(what.bot);
 		const entry = had?.bot === what.bot ? view.entries.find((one) => one.id === had.id) : undefined;
@@ -126,27 +192,39 @@ class Agenda {
 		return made.id;
 	}
 	hold = (job: Job, paused: boolean): Promise<void> => {
+		if (job.own) return this.#hold(job, paused);
 		const one = desk.member(job.bot);
 		if (one?.rested) one.rested = one.rested.filter((id) => id !== job.id);
 		return this.#act(job, paused ? 'pause' : 'resume');
 	};
+	async #hold(job: Job, paused: boolean): Promise<void> {
+		const at = paused ? job.at : next(job);
+		if (!at) throw new Error('Su hora ya pasó. Prográmala de nuevo.');
+		this.#set(job.id, { at, state: paused ? 'pausa' : 'espera', trouble: undefined });
+	}
 	/** Que la haga ya, sin mover cuándo le toca. Las de escritorio, botzcore no las adelanta. */
-	run = (job: Job): Promise<void> => this.#act(job, 'run');
+	async run(job: Job): Promise<void> {
+		if (!job.own) return this.#act(job, 'run');
+		if (desk.doingOf(job.bot)) throw new Error(`${desk.nameOf(job.bot)} está con otra cosa. Inténtalo cuando acabe.`);
+		if (!(await this.#do(job.id))) throw new Error(desk.troubles[job.bot] ?? 'No se le pudo pedir.');
+	}
 	/** La quita. Devuelve cómo volver a ponerla. */
 	async drop(job: Job): Promise<(() => Promise<unknown>) | undefined> {
-		await this.#act(job, live(job) ? 'cancel' : 'remove');
+		if (job.own) this.#lose(job.id);
+		else await this.#act(job, live(job) ? 'cancel' : 'remove');
 		const { bot, task, rhythm, minutes, until, notify } = job;
 		if (!live(job)) return;
 		return async () => {
 			const at = next(job);
 			if (!at) throw new Error('Su hora ya pasó. Prográmala de nuevo.');
 			const id = await this.plan({ bot, task, rhythm, at, minutes, until, notify });
-			if (job.state === 'pausa') await this.#act({ id, bot }, 'pause');
+			const now = this.job(id);
+			if (job.state === 'pausa' && now) await this.hold(now, true);
 		};
 	}
 	/** Al vaciar un chat, botzcore borra lo que se programó en él: antes se pasa a la conversación de las tareas. */
 	#rescue = async (bot: string, session: string): Promise<void> => {
-		if (!heart.hasAgenda || this.works === false) return;
+		if (!heart.hasAgenda || this.takes(bot) === false) return;
 		const { entries } = await this.#look(bot);
 		for (const entry of entries.filter((one) => one.session === session && ours(one) && ['active', 'paused'].includes(one.phase))) {
 			const job = jobOf(bot, entry);
@@ -156,16 +234,20 @@ class Agenda {
 	};
 	async #copy(what: What, paused: boolean): Promise<void> {
 		const { bot, task, rhythm, at, minutes, until, notify } = what;
-		const id = await this.plan({ bot, task, rhythm, at, minutes, until, notify });
+		const id = await this.#put({ bot, task, rhythm, at, minutes, until, notify });
 		if (paused) await this.#act({ id, bot }, 'pause');
 	}
 
 	/** Lo que hay que hacer de vez en cuando con lo de un bot. */
 	async #tend(bot: string) {
-		if (Date.now() - (this.#looked.get(bot) ?? 0) > 45_000) await this.#look(bot);
-		if (!this.works || this.#stopped) return;
+		if (heart.hasAgenda && Date.now() - (this.#looked.get(bot) ?? 0) > 45_000) await this.#look(bot).catch(() => undefined);
+		const own = (desk.data.jobs ?? []).filter((one) => one.bot === bot);
+		if (!desk.doingOf(bot)) for (const one of own) this.#doing.delete(one.id);
+		if (this.#stopped || (!this.takes(bot) && !own.some((one) => turnOf(one)))) return;
 		// Con varias pestañas abiertas, una basta.
 		const does = async () => {
+			await this.#due(bot);
+			if (!this.takes(bot) || this.#stopped) return;
 			await this.#bring(bot);
 			await this.#rest(bot);
 			await this.#remember(bot);
@@ -192,16 +274,25 @@ class Agenda {
 			}
 			desk.data.recipes = desk.data.recipes.filter((it: Recipe) => it.id !== one.id);
 		}
+		// Las que llevaba Autoviral, ahora que botzcore las acepta. La que está a punto de tocar, después.
+		for (const one of (desk.data.jobs ?? []).filter((it) => it.bot === bot && it.state !== 'acabada' && !this.#doing.has(it.id) && (it.state === 'pausa' || it.at > Date.now() + 60_000))) {
+			const at = next(one);
+			if (!at) continue;
+			const { entries } = await this.#look(bot);
+			// Si ya se registró y no dio tiempo a apuntarlo, es esa.
+			if (!entries.some((it) => ours(it) && it.plan.task === one.task && it.plan.rhythm === one.rhythm && ['active', 'paused'].includes(it.phase))) await this.#copy({ ...one, at }, one.state === 'pausa');
+			this.#lose(one.id);
+		}
 	}
 
 	/** Al que se saca del equipo se le para lo suyo del canal (#part). Se apunta qué, por si la persona se arrepiente. */
 	#dismiss = (bot: string): void => {
 		const member = desk.member(bot);
-		const own = this.#own(bot);
+		const own = this.#chats(bot);
 		const going = (this.#views.get(bot)?.entries ?? []).filter((one) => ours(one) && own.includes(one.session) && one.phase === 'active').map((one) => one.id);
 		if (member && going.length) member.rested = [...new Set([...(member.rested ?? []), ...going])];
 	};
-	#own = (bot: string): (string | undefined)[] => [desk.plannedOf(bot)?.session, desk.talkOf(bot)?.session];
+	#chats = (bot: string): (string | undefined)[] => [desk.plannedOf(bot)?.session, desk.talkOf(bot)?.session];
 	/** Ya no es del equipo: deja lo que hacía a su hora para el canal, y se le quita lo que Autoviral le puso. Lo que tenga en otros chats sigue. */
 	async #part(bot: string) {
 		if (!heart.hasAgenda) return;
@@ -240,7 +331,7 @@ class Agenda {
 		const member = desk.member(bot);
 		const core = heart.bot(bot);
 		if (!heart.hasMind || !member || !core) return;
-		const own = this.#own(bot);
+		const own = this.#chats(bot);
 		const needs = (this.#views.get(bot)?.entries ?? []).some((one) => ours(one) && own.includes(one.session) && ['active', 'paused', 'running'].includes(one.phase));
 		const lines = core.rules.split('\n');
 		const wanted = [...lines.filter((one) => !one.trim().startsWith(ruleMark)), ...(needs ? [onSchedule] : [])].join('\n').trim();

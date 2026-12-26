@@ -32,7 +32,9 @@
 	}
 
 	// Y lo que se hace a una hora, que es la agenda de botzcore.
-	const asideOf = (one: Job) => one.trouble ?? (one.state === 'haciendo' ? 'Lo está haciendo ahora.' : desk.bot(one.bot)?.paused ? `${desk.nameOf(one.bot)} está en pausa: no lo hará.` : [often(one), one.state !== 'pausa' && one.rhythm === 'interval' && moment(one.at).replace(/^./, (it) => it.toLowerCase())].filter(Boolean).join(' · '));
+	/** Las que lleva Autoviral se distinguen donde las hay de las dos. */
+	const mixed = $derived(agenda.jobs.some((one) => one.own) && agenda.jobs.some((one) => !one.own));
+	const asideOf = (one: Job) => one.trouble ?? (one.state === 'haciendo' ? 'Lo está haciendo ahora.' : desk.bot(one.bot)?.paused ? `${desk.nameOf(one.bot)} está en pausa: no lo hará.` : [often(one), one.state !== 'pausa' && one.rhythm === 'interval' && moment(one.at).replace(/^./, (it) => it.toLowerCase()), mixed && one.own && `solo con ${given.name} abierta`].filter(Boolean).join(' · '));
 	const optionsOf = (one: Job) => [
 		[
 			...(one.state === 'espera' && !one.desktop ? [{ value: 'ya', label: 'Hacerla ahora', icon: Play }] : []),
@@ -56,7 +58,7 @@
 	<div class="page">
 		<Head title="Automatizaciones" />
 		<section aria-labelledby="hora">
-			<div class="top"><h2 class="part-title" id="hora">A una hora</h2>{#if agenda.works && desk.bots.length}<Button size="small" icon={Plus} label="Nueva" onclick={() => (shell.job = {})} />{/if}</div>
+			<div class="top"><h2 class="part-title" id="hora">A una hora</h2>{#if desk.bots.length}<Button size="small" icon={Plus} label="Nueva" onclick={() => (shell.job = {})} />{/if}</div>
 			{#if agenda.jobs.length || agenda.ended.length}
 				<div class="sheet recipes">
 					{#each [...agenda.jobs, ...agenda.ended] as one (one.id)}
@@ -73,11 +75,9 @@
 						</div>
 					{/each}
 				</div>
-				<p class="quiet note">Están también en botzcore, y se hacen con {given.name} cerrada si el equipo que guarda tus datos está encendido. Sin escritorio propio, un bot solo prepara y propone: no publica.</p>
-			{:else if agenda.works === false}
-				<div class="sheet"><Blank title="Aquí no se puede programar">{heart.hasAgenda ? 'La agenda de botzcore no está disponible en la máquina que guarda este proyecto.' : 'Tu botzcore todavía no tiene agenda. Actualízalo y aparecerá.'}</Blank></div>
+				<p class="quiet note">{#if [...agenda.jobs, ...agenda.ended].every((one) => one.own)}Solo mientras tengas {given.name} abierta.{:else}Están también en botzcore, y se hacen con {given.name} cerrada si el equipo que guarda tus datos está encendido. Sin escritorio propio, un bot solo prepara y propone: no publica.{/if}</p>
 			{:else}
-				<div class="sheet"><Blank title="Nada programado">Un bot puede traerte ideas cada lunes, aunque {given.name} esté cerrada.{#snippet actions()}<Button look="bordered" icon={Plus} label="Programar una tarea" disabled={!agenda.works && !!desk.bots.length} onclick={() => (desk.bots.length ? (shell.job = {}) : (shell.making = 'bot'))} />{/snippet}</Blank></div>
+				<div class="sheet"><Blank title="Nada programado">Un bot puede traerte ideas cada lunes, {agenda.works === false ? `mientras tengas ${given.name} abierta` : `aunque ${given.name} esté cerrada`}.{#snippet actions()}<Button look="bordered" icon={Plus} label="Programar una tarea" onclick={() => (desk.bots.length ? (shell.job = {}) : (shell.making = 'bot'))} />{/snippet}</Blank></div>
 			{/if}
 		</section>
 		<section aria-labelledby="cuando">

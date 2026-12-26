@@ -1,5 +1,6 @@
 import type { Look, Mood } from '@botzcore/ui';
 import type { Attached, Pointed } from '../shell/heart.svelte';
+import type { Own } from './plans';
 
 // Lo que hay en el taller de un canal: ideas, piezas, publicaciones, comentarios, resultados, la marca y los bots.
 
@@ -215,7 +216,7 @@ export const deedOf = (one: Pick<Proposal, 'does'>): Deed => (one.does === 'text
  * Todo lo que Autoviral guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
  * hicieron, y `photos`, las que hay guardadas aparte.
  */
-export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[]; seat?: Seat; /** El encargo que está en marcha, para poder pararlo desde otra ventana. */ running?: Pick<Errand, 'id' | 'net' | 'bot' | 'at'>; logins: Login[]; errands: Errand[]; assets: Asset[] };
+export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[]; seat?: Seat; /** El encargo que está en marcha, para poder pararlo desde otra ventana. */ running?: Pick<Errand, 'id' | 'net' | 'bot' | 'at'>; logins: Login[]; errands: Errand[]; assets: Asset[]; /** Las tareas a una hora de los bots a los que botzcore no se las acepta: las lleva Autoviral. */ jobs?: Own[] };
 /** Un canal por estrenar. */
 export const blank = (): Data => ({
 	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], groups: [], reacted: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [], logins: [], errands: [], assets: [],

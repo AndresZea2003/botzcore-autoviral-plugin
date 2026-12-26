@@ -6,6 +6,7 @@
 	import { untrack } from 'svelte';
 	import { desk } from '../desk/desk.svelte';
 	import { kindOf, named, shelf } from '../desk/shelf.svelte';
+	import { inview } from './inview';
 	import { shell } from './shell.svelte';
 
 	// Un recurso: se ve, se dice para qué sirve y de quién es. O unos nuevos, del aparato o por su enlace.
@@ -107,7 +108,7 @@
 		{#if files.length < 2}<TextField label="Nombre"><input class="settings-input" maxlength="80" autocomplete="off" bind:value={name} placeholder={files.length ? bare(files[0]) : ''} /></TextField>{/if}
 		<TextField label="Para qué sirve" hint={one ? undefined : 'Con esto lo encuentran tus bots.'}><input class="settings-input" maxlength="200" autocomplete="off" bind:value={about} placeholder="Estilo de animación con papel recortado" /></TextField>
 		<TextField label="De quién" group><Select bind:value={whose} options={[{ value: '', label: 'De todos los bots' }, ...desk.bots.map((it) => ({ value: it.id, label: `Solo de ${it.name}` }))]} label="De quién" /></TextField>
-		{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+		{#if trouble}<p class="trouble" role="alert" use:inview>{trouble}</p>{/if}
 	</form>
 	{#snippet ends()}
 		<Button label="Cancelar" onclick={shut} />

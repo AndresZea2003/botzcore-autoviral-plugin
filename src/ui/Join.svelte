@@ -4,6 +4,7 @@
 	import { nets } from '../desk/nets.svelte';
 	import type { Net } from '../desk/types';
 	import { motor } from '../shell/motor.svelte';
+	import { pause } from '../shell/pace';
 	import NetMark from './NetMark.svelte';
 	import { Sight as Seeing } from './seeing.svelte';
 	import { shell } from './shell.svelte';
@@ -17,7 +18,6 @@
 	let turn = 0;
 	/** La que se ve mientras se cierra. */
 	let net = $state<Net>('TikTok');
-	const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 	async function open(to: Net) {
 		const now = ++turn;

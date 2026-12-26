@@ -31,7 +31,7 @@
 			{ value: 'idea', label: 'Nueva idea', icon: Lightbulb },
 			{ value: 'programar', label: 'Programar una publicación', icon: CalendarPlus },
 			{ value: 'comentario', label: 'Traer un comentario', icon: MessageSquarePlus },
-			...(bots && agenda.works ? [{ value: 'tarea', label: 'Tarea para un bot', icon: CalendarClock }] : []),
+			...(bots ? [{ value: 'tarea', label: 'Tarea para un bot', icon: CalendarClock }] : []),
 			...(bots ? [{ value: 'automatizacion', label: 'Nueva automatización', icon: Workflow }] : []),
 			{ value: 'bot', label: 'Nuevo bot', icon: Bot },
 			...(bots > 1 ? [{ value: 'grupo', label: 'Nuevo grupo', icon: Users }] : [])
