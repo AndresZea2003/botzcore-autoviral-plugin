@@ -14,6 +14,7 @@
 	import TrendingUp from '@lucide/svelte/icons/trending-up';
 	import Workflow from '@lucide/svelte/icons/workflow';
 	import { desk } from '../desk/desk.svelte';
+	import { crowdOf } from '../desk/figures';
 	import { brief, count, date, moment, times } from '../desk/said';
 	import { nets, stageName } from '../desk/types';
 	import Face from '../ui/Face.svelte';
@@ -28,7 +29,11 @@
 	// que no cabe en la barra de abajo.
 	const used = $derived(nets.filter((one) => desk.accountOf(one.value)));
 	const handle = $derived(used.length ? desk.accountOf(used[0].value) : undefined);
-	const sum = (key: 'views' | 'follows') => desk.outcomes.reduce((all, one) => all + one[key], 0);
+	const views = $derived(desk.outcomes.reduce((all, one) => all + one.views, 0));
+	/** Cuántos siguen al canal en todas sus redes. Si ningún bot lo leyó, los que trajo lo publicado, si se sabe. */
+	const crowd = $derived(crowdOf(desk.data, desk.now));
+	const won = $derived(desk.data.posts.flatMap((one) => one.stats?.follows ?? []));
+	let lost = $state<string>();
 
 	type Tab = 'publicados' | 'vistos' | 'programados' | 'marcha';
 	let tab = $state<Tab>('publicados');
@@ -55,7 +60,7 @@
 
 <div class="scroll">
 	<div class="page">
-		<div class="wall" aria-hidden="true"></div>
+		<div class="wall" aria-hidden="true">{#if desk.data.face?.wall && lost !== desk.data.face.wall}<img src={desk.data.face.wall} alt="" referrerpolicy="no-referrer" onerror={() => (lost = desk.data.face?.wall)} />{/if}</div>
 		<header>
 			<span class="face"><Face who="canal" name={desk.name} size={shell.phone.current ? 96 : 128} /></span>
 			<div class="who">
@@ -66,8 +71,9 @@
 			</div>
 			<dl class="figures">
 				<div><dt>Publicadas</dt><dd>{count(desk.out.length)}</dd></div>
-				<div><dt>Vistas</dt><dd>{desk.outcomes.length ? brief(sum('views')) : '–'}</dd></div>
-				<div><dt>Nuevos</dt><dd>{desk.outcomes.length ? brief(sum('follows')) : '–'}</dd></div>
+				<div><dt>Vistas</dt><dd>{desk.outcomes.length ? brief(views) : '–'}</dd></div>
+				{#if crowd.length}<div><dt>Te siguen</dt><dd>{brief(crowd.reduce((all, one) => all + one.many, 0))}</dd></div>
+				{:else}<div><dt>Nuevos</dt><dd>{won.length ? brief(won.reduce((all, one) => all + one, 0)) : '–'}</dd></div>{/if}
 			</dl>
 		</header>
 
@@ -117,6 +123,14 @@
 		--wall: color-mix(in oklab, var(--color-ink) 9%, var(--color-page));
 		height: 9rem;
 		border-radius: var(--radius);
+		overflow: hidden;
+
+		& img {
+			display: block;
+			width: 100%;
+			height: 100%;
+			object-fit: cover;
+		}
 	}
 	header {
 		display: grid;

@@ -729,7 +729,7 @@ class Desk {
 		if (one.does === 'marca' && !this.data.kit.voice.includes(one.rule)) this.data.kit.voice.push(one.rule);
 	}
 	/** Quien tiene un oficio y está trabajando. */
-	who = (craft: Craft) => this.bots.find((one) => one.craft === craft && !one.paused);
+	who = (craft: Craft) => this.bots.find((one) => one.here && one.craft === craft && !one.paused);
 	/** Cómo va la meta: lo ganado con lo publicado desde que empezó, y sus pasos. */
 	readonly growth = $derived.by(() => {
 		const goal = this.data.goal;

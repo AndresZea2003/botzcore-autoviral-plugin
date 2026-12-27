@@ -29,6 +29,17 @@ export function keyOf(link: string): string {
 	const url = new URL(link);
 	return url.searchParams.get('v') ?? url.searchParams.get('story_fbid') ?? url.pathname.split('/').filter(Boolean).at(-1) ?? '';
 }
+/** El video de YouTube de un enlace, se escriba como se escriba. */
+export function tubeOf(link: string): string | undefined {
+	const url = new URL(link);
+	const id = url.searchParams.get('v') ?? (url.hostname === 'youtu.be' ? url.pathname.slice(1) : url.pathname.match(/^\/(?:shorts|live|embed|v|video)\/([^/]+)/)?.[1]);
+	return id && /^[\w-]{11}$/.test(id) ? id : undefined;
+}
+/** Las imágenes de un video de YouTube: primero la vertical, que es como sale un Short. */
+export const tubeShots = (id: string) => ['oardefault', 'oar2', 'maxresdefault', 'hqdefault'].map((name) => `https://i.ytimg.com/vi/${id}/${name}.jpg`);
+/** La cuenta que va escrita en un enlace, si va. */
+export const handleIn = (link: string) => new URL(link).pathname.match(/^\/(@[\w.-]{2,40})(?:\/|$)/)?.[1];
+
 const plain = (title: string) => title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1e12 ? Math.round(value) : undefined);

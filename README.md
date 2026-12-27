@@ -36,6 +36,11 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
   y pregunta, o lo hace solo; lo hace cumplir el programa (`engine/`), no el bot.
 - **Las cifras.** Un bot apunta lo que lee en las redes, también de lo que se publicó por fuera, con `{"hace":"cifras"}` (`src/desk/figures.ts`):
   vistas, me gusta, comentarios, compartidos, guardados, seguidores y cuánto se ve. Lo que no leyó queda sin saberse, no en cero.
+- **Lo que se ve es lo publicado.** Cada publicación con enlace lleva su miniatura de verdad, y el canal, su foto, su banner y su nombre
+  (`src/desk/portraits.ts`). YouTube y TikTok los dan a cualquiera; lo demás lo mira el programa (`sight`) en un navegador aparte, sin la sesión
+  de nadie. Lo que no se halla sigue con su afiche.
+- **Con escritorio propio, 5 minutos.** Es lo que botzcore da a cada tarea programada de un bot con escritorio, y allí no le llegan sus memorias:
+  el límite y el formato de las cifras van en su regla (`onDesktop`, en `src/desk/plans.ts`).
 - **Los encargos.** Un bot revisa comentarios, trae cifras, publica o contesta dentro de una red, uno cada vez. Se ve en directo, se le toma el
   control y se para. Si no se sabe si algo salió, se dice y no se repite.
 - **Los recursos.** Una carpeta con referencias y con lo que hacen los bots, de todos o de uno. El bot ve la lista y pide lo que quiere mirar.

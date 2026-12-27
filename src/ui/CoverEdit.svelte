@@ -14,7 +14,8 @@
 	async function photo(file?: File) {
 		if (!file) return;
 		try {
-			piece.cover.photo = await keep(file);
+			const photo = await keep(file);
+			piece.cover = { ...piece.cover, photo, real: false };
 		} catch (error) {
 			shell.tell((error as Error).message);
 		}
@@ -55,7 +56,7 @@
 		{/if}
 		<div>
 			<input bind:this={picker} type="file" accept="image/*" hidden onchange={(event) => { void photo(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
-			{#if piece.cover.photo}<Button look="bordered" icon={X} label="Quitar la foto" onclick={() => (piece.cover.photo = undefined)} />{:else}<Button look="bordered" icon={ImagePlus} label="Usar una foto" onclick={() => picker?.click()} />{/if}
+			{#if piece.cover.photo}<Button look="bordered" icon={X} label="Quitar la foto" onclick={() => (piece.cover = { ...piece.cover, photo: undefined, real: false })} />{:else}<Button look="bordered" icon={ImagePlus} label="Usar una foto" onclick={() => picker?.click()} />{/if}
 		</div>
 	</div>
 </div>

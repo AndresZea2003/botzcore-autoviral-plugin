@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { offered } from './pact';
-import { gapTask, jobOf, jobOfOwn, next, noted, noteMark, noteOf, onSchedule, onward, ours, planOf, turnOf, type Entry, type Own } from './plans';
+import { deskMark, gapTask, jobOf, jobOfOwn, next, noted, noteMark, noteOf, onDesktop, onSchedule, onward, ours, planOf, turnOf, type Entry, type Own } from './plans';
 import { blank, type Data } from './types';
 
 const entry = (more: Partial<Entry> = {}, plan: object = {}): Entry => ({ id: 'e1', session: 's', desktop: false, phase: 'active', due: 2000, status: 'Programado', message: null, version: 'v1', ...more, plan: { task: 'Dame tres ideas', rhythm: 'daily', at: 1000, zone: 'America/Bogota', minutes: 0, until: null, contains: '', notify: true, bypass: false, grace: 180, ...plan } });
@@ -62,4 +62,8 @@ test('lo que deja en una tarea se entiende igual que hablando', () => {
 	expect(offered(said, { id: 'm1', bot: 'b', at: 1 }, channel()).proposals).toMatchObject([{ id: 'm1-0', does: 'tarea', task: 'Grabar algo' }]);
 	expect(gapTask('llenar')).not.toBe(gapTask('tarea'));
 	expect(onSchedule).not.toContain('\n');
+	expect(onSchedule).not.toContain(deskMark);
+	expect(onDesktop).not.toContain('\n');
+	expect(onDesktop).toContain(deskMark);
+	expect(onDesktop).toContain('"hace":"cifras"');
 });

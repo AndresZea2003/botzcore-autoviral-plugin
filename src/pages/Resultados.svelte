@@ -52,7 +52,7 @@
 	}).sort((a, b) => b.views - a.views));
 	const crowd = $derived(crowdOf(desk.data, desk.now));
 	/** Quien saca ideas de las cifras: el que mira los resultados o, si no hay, el que las tiene. */
-	const thinker = $derived(desk.who('analista') ?? desk.who('estratega') ?? desk.bots.find((one) => one.area === 'resultados' && !one.paused) ?? desk.who('guionista') ?? desk.bots.find((one) => !one.paused));
+	const thinker = $derived(desk.who('analista') ?? desk.who('estratega') ?? desk.bots.find((one) => one.here && one.area === 'resultados' && !one.paused) ?? desk.who('guionista') ?? desk.bots.find((one) => one.here && !one.paused));
 	function think() {
 		if (!thinker) {
 			shell.craft = 'analista';
@@ -141,7 +141,7 @@
 					{#each posts.list as one (one.piece.id)}
 						<li><button type="button" class={{ current: shell.out === one.piece.id }} onclick={() => shell.show(one.piece.id)}>
 							<span class="art"><Cover cover={one.piece.cover} /></span>
-							<span class="lines-of"><strong class="cut">{one.piece.title}</strong><span class="quiet cut">{date(one.at)}{one.piece.series ? `, ${one.piece.series}` : ''}</span></span>
+							<span class="lines-of"><strong class="cut">{one.piece.title}</strong><span class="quiet cut">{date(one.at)}{one.piece.series ? `, ${one.piece.series}` : ''}<span class="nets">{#each [...new Set(one.posts.map((it) => it.net))] as net (net)}<NetMark {net} size={14} />{/each}</span></span></span>
 							<span class="plot" title="{count(one.views)} vistas, {times(one.times)} lo normal"><span class={['fill', { up: one.times >= 1.6 }]} style:width="{(one.views / most) * 100}%"></span><span class="normal" style:left="{(desk.normal / most) * 100}%"></span></span>
 							<span class="figures much"><strong>{brief(one.views)}</strong><span class="quiet">{order === 'guardados' ? `${((one.saves / Math.max(1, one.views)) * 100).toFixed(1).replace('.', ',')} % guarda` : times(one.times)}</span></span>
 						</button></li>
@@ -183,6 +183,12 @@
 </div>
 
 <style>
+	.nets {
+		display: inline-flex;
+		gap: 0.1875rem;
+		margin-left: 0.4375rem;
+		vertical-align: -0.125rem;
+	}
 	.rest {
 		display: grid;
 		justify-items: center;

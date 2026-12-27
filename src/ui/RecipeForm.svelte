@@ -26,7 +26,7 @@
 		});
 	});
 	/** De entrada, un bot que pueda hacerlo. */
-	const suit = () => (bot = ((deed === 'portada' ? desk.who('miniaturas') : undefined) ?? desk.bots.find((one) => one.area === (deed === 'publicar' ? 'publicacion' : deed === 'responder' ? 'comunidad' : 'ideas')) ?? desk.bots[0])?.id ?? '');
+	const suit = () => (bot = ((deed === 'portada' ? desk.who('miniaturas') : undefined) ?? desk.bots.find((one) => one.here && one.area === (deed === 'publicar' ? 'publicacion' : deed === 'responder' ? 'comunidad' : 'ideas')) ?? desk.bots.find((one) => one.here))?.id ?? '');
 	function change(to: Trigger) {
 		when = to;
 		if (!can.some((one) => one.value === does)) does = can[0].value;

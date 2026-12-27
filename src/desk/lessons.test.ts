@@ -10,6 +10,7 @@ test('con una publicación no se dice cuál es tu mejor hora', () => {
 	expect(ownHour('TikTok', [post(3, 1200), post(3, 900)])).toBeUndefined();
 	expect(strongest([post(3, 1200)])).toBeUndefined();
 	expect(bestHour('TikTok', [post(3, 1200)])).toBe(19);
+	expect(ownHour('TikTok', [post(4, 60), post(4, 90), post(5, 17000)])).toBeUndefined();
 });
 test('con horas que comparar, manda lo propio', () => {
 	const posts = [post(12, 3000), post(12, 2600), post(20, 500), post(20, 700)];

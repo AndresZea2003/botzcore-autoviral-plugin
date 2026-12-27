@@ -2,7 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { kept } from '../shell/kept.svelte';
 import { desk } from './desk.svelte';
 
-// Las fotos de las portadas. Pesan, así que no van con los demás datos sino cada una aparte en botzcore, que admite 16.000 letras en cada
+// Las fotos de las portadas y la del canal. Pesan, así que no van con los demás datos sino cada una aparte en botzcore, que admite 16.000 letras en cada
 // cosa: se encogen hasta que quepan. En los datos solo queda por qué nombre se piden (`foto-…`).
 
 /** Cuántas caben, contando que botzcore guarda cien cosas de cada plugin. */
@@ -46,7 +46,7 @@ export function urlOf(src: string | undefined): string | undefined {
 /** Quita las que ya no están en ninguna portada ni idea. Solo las de hace más de un día: algo que se acaba de deshacer puede volver. */
 export async function sweep() {
 	if (!kept.near) return;
-	const said = JSON.stringify([desk.data.pieces, desk.data.proposals, desk.data.ideas]);
+	const said = JSON.stringify([desk.data.pieces, desk.data.proposals, desk.data.ideas, desk.data.face]);
 	const loose = desk.data.photos.filter((one) => Date.now() - one.at > 86_400_000 && !said.includes(one.id));
 	for (const { id } of loose) await kept.dropPhoto(id);
 	if (loose.length) desk.data.photos = desk.data.photos.filter((one) => !loose.includes(one));

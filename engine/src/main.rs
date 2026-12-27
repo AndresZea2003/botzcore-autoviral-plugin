@@ -16,6 +16,7 @@
 //!   step {profile, errand, steps}       lo que el bot pide hacer; se para en lo que haya que preguntar
 //!   yes, no {profile, errand}           lo que la persona contestó
 //!   end {profile, errand}
+//!   sight {net, link}                 la miniatura, la foto y el banner de una página pública, en un navegador aparte y sin sesión
 //!   keep, give, drop {profile, id}    los archivos de la carpeta de recursos (shelf.rs)
 //!
 //! Lo que no se pudo se contesta como `{wrong: "…"}`, en palabras para la persona.
@@ -53,6 +54,8 @@ pub struct App {
     windows: Mutex<HashMap<String, Window>>,
     /// El encargo que hay en cada navegador, y su turno: dos cosas a la vez en la misma página se pisarían.
     errands: std::sync::Mutex<HashMap<String, Arc<Mutex<Option<Errand>>>>>,
+    /// El turno del navegador de mirar páginas públicas: uno solo, que se cierra y se borra al acabar.
+    sight: Mutex<()>,
 }
 
 impl App {
@@ -113,6 +116,10 @@ impl App {
         let net = || said["net"].as_str().and_then(redes::named).ok_or("Esa red no se conoce.".to_owned());
         let errand = said["errand"].as_str().unwrap_or_default();
         match does {
+            "sight" => {
+                let to = net()?.leads(said["link"].as_str().unwrap_or_default())?;
+                self.sight(to.as_str()).await
+            }
             "keep" => shelf::keep(&self.folder, profile, said),
             "give" => shelf::give(&self.folder, profile, said),
             "drop" => shelf::lose(&self.folder, profile, said),
@@ -247,6 +254,30 @@ impl App {
         }
     }
 
+    /// Lo que una página pública enseña de sí. Nunca con las sesiones de la persona: es otro navegador, con su carpeta recién hecha.
+    async fn sight(&self, to: &str) -> Result<Value, String> {
+        let _turn = self.sight.lock().await;
+        let home = browser::home(&self.folder, "mirarpublico");
+        let _ = std::fs::remove_dir_all(&home);
+        let browser = Browser::launch(home.clone(), self.guard.clone()).await?;
+        let seen = async {
+            browser.goto(to).await?;
+            let mut seen = Value::Null;
+            for _ in 0..6 {
+                browser.settle().await;
+                seen = browser.evaluated(include_str!("sight.js")).await.unwrap_or_default();
+                if seen["image"].as_str().is_some_and(|image| image.starts_with("https://")) {
+                    break;
+                }
+            }
+            Ok(seen)
+        }
+        .await;
+        browser.close().await;
+        let _ = std::fs::remove_dir_all(&home);
+        seen
+    }
+
     async fn answered(&self, said: &Value) -> Value {
         self.does(said).await.unwrap_or_else(|wrong| json!({ "wrong": wrong }))
     }
@@ -301,7 +332,7 @@ async fn run() {
     let folder = std::env::var_os("BOTZCORE_PLUGIN_FOLDER").map_or_else(|| PathBuf::from("."), PathBuf::from);
     // Lo que quedara a medio subir de otra vez.
     let _ = std::fs::remove_dir_all(errand::shelf(&folder));
-    let app = Arc::new(App { folder, guard: Arc::default(), open: Mutex::default(), windows: Mutex::default(), errands: Default::default() });
+    let app = Arc::new(App { folder, guard: Arc::default(), open: Mutex::default(), windows: Mutex::default(), errands: Default::default(), sight: Mutex::default() });
     let (out, mut written) = mpsc::unbounded_channel::<String>();
     let writing = tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();

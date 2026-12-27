@@ -21,7 +21,7 @@
 	let { piece, tab }: { piece: Piece; tab: string } = $props();
 	/** El que se elige, si se elige; si no, el que sabe de lo que se está viendo. */
 	let who = $state<string>();
-	const bots = $derived(desk.bots);
+	const bots = $derived(desk.bots.filter((one) => one.here));
 	const bot = $derived(
 		bots.find((one) => one.id === who) ?? (tab === 'portada' ? bots.find((one) => one.craft === 'miniaturas') : (bots.find((one) => one.id === piece.owner && one.craft !== 'miniaturas') ?? bots.find((one) => one.area === 'ideas'))) ?? bots[0]
 	);

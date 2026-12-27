@@ -4,7 +4,7 @@ import { heart, plannedName, words } from '../shell/heart.svelte';
 import { every, later, pause } from '../shell/pace';
 import { places } from '../shell/places.svelte';
 import { desk } from './desk.svelte';
-import { gapTask, jobOf, jobOfOwn, next, noted, noteMark, noteOf, onSchedule, onward, ours, planOf, ruleMark, turnOf, type Entry, type Job, type Own, type Rhythm, type What } from './plans';
+import { gapTask, jobOf, jobOfOwn, next, noted, noteMark, noteOf, deskMark, onDesktop, onSchedule, onward, ours, planOf, ruleMark, turnOf, type Entry, type Job, type Own, type Rhythm, type What } from './plans';
 import type { Recipe } from './types';
 
 // Lo que los bots hacen a una hora es la agenda de botzcore: allí se guarda, se ve y se hace, también con Autoviral cerrada. Aquí se enseña lo
@@ -334,8 +334,9 @@ class Agenda {
 		const own = this.#chats(bot);
 		const needs = (this.#views.get(bot)?.entries ?? []).some((one) => ours(one) && own.includes(one.session) && ['active', 'paused', 'running'].includes(one.phase));
 		const lines = core.rules.split('\n');
-		const wanted = [...lines.filter((one) => !one.trim().startsWith(ruleMark)), ...(needs ? [onSchedule] : [])].join('\n').trim();
-		if (wanted !== core.rules.trim() && lines.some((one) => one.trim().startsWith(ruleMark)) !== needs) await heart.rule(bot, wanted).catch(() => undefined);
+		const rule = this.desktop(bot) ? onDesktop : onSchedule;
+		const wanted = [...lines.filter((one) => !one.trim().startsWith(ruleMark)), ...(needs ? [rule] : [])].join('\n').trim();
+		if (wanted !== core.rules.trim() && (lines.some((one) => one.trim().startsWith(ruleMark)) !== needs || (needs && this.desktop(bot) !== core.rules.includes(deskMark)))) await heart.rule(bot, wanted).catch(() => undefined);
 
 		let had = this.#notes.get(bot);
 		// Escribirla pide repasar el canal: recién puesta no se cambia, y si no hay novedad basta con mirarlo de vez en cuando.

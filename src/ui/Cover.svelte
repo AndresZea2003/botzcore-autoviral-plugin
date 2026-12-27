@@ -11,15 +11,19 @@
 	const height = $derived(tall ? 640 : 450);
 	const [ground, letter, second] = $derived(inks[cover.ink] ?? inks.maiz);
 	const photo = $derived(urlOf(cover.photo));
-	const drawn = $derived(cover.motif !== 'nada' && !cover.photo);
+	let lost = $state<string>();
+	/** La miniatura con que salió va sola. Mientras no se tenga, o si la red la quitó, se ve el afiche. */
+	const real = $derived(!!cover.real && !!photo && lost !== photo);
+	const pictured = $derived(real || (!!cover.photo && !cover.real));
+	const drawn = $derived(cover.motif !== 'nada' && !pictured);
 	const pattern = $derived(cover.motif === 'bandas' || cover.motif === 'puntos');
 	/** Con el dibujo enorme o debajo de la letra, si hay dibujo; las tramas van siempre igual. */
 	const pose = $derived(drawn && !pattern ? cover.pose : undefined);
 	const room = $derived(height * (drawn ? (pose === 'cerca' ? (tall ? 0.42 : 0.44) : tall ? 0.52 : 0.56) : 0.86) - side);
-	const lines = $derived(setting(cover.words, width - side * 2, room));
+	const lines = $derived(real ? [] : setting(cover.words, width - side * 2, room));
 	const tallness = $derived(lines.at(-1)?.base ?? 0);
 	/** Con foto, la letra va abajo, sobre una franja de su tinta. */
-	const top = $derived(cover.photo || pose === 'abajo' ? height - side - tallness : side);
+	const top = $derived(pictured || pose === 'abajo' ? height - side - tallness : side);
 	const art = $derived(pose === 'cerca' ? width * (tall ? 1.35 : 1.1) : Math.min(300, (height - side - tallness) * (pose ? 0.86 : 0.98)));
 	const place = $derived(
 		pattern ? `translate(0 ${top + tallness + 22}) scale(${width / 200})`
@@ -31,8 +35,8 @@
 
 <svg class="cover" viewBox="0 0 {width} {height}" role="img" aria-label="Portada: {cover.words.replace(/\n/g, ' ')}" style:--ground={ground} style:--letter={letter} style:--second={second}>
 	<rect {width} {height} fill={ground} />
-	{#if cover.photo}
-		{#if photo}<image href={photo} {width} {height} preserveAspectRatio="xMidYMid slice" />{/if}
+	{#if pictured}
+		{#if photo}<image href={photo} {width} {height} preserveAspectRatio="xMidYMid slice" onerror={() => (lost = photo)} />{/if}
 		{#if lines.length}<rect y={top - side} {width} height={height - top + side} fill={ground} />{/if}
 	{:else if drawn}
 		<g transform={place}><Motif name={cover.motif} /></g>

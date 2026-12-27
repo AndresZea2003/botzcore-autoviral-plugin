@@ -10,6 +10,7 @@
 	import { errands } from './desk/errands.svelte';
 	import './desk/shelf.svelte';
 	import { sweep } from './desk/files';
+	import { missing, portray } from './desk/portraits';
 	import { every } from './shell/pace';
 	import Automatizaciones from './pages/Automatizaciones.svelte';
 	import Bots from './pages/Bots.svelte';
@@ -128,7 +129,14 @@
 		const rest = every(() => desk.tick(), 15_000);
 		const swept = setTimeout(() => void sweep().catch(() => undefined), 8000);
 		return () => (rest(), clearTimeout(swept));
+	});	// La miniatura de lo publicado y la foto del canal: al rato de abrir, para no estorbar, y cuando un bot apunta algo nuevo.
+	const published = $derived(missing());
+	$effect(() => {
+		if (desk.phase !== 'ready' || !published) return;
+		const soon = setTimeout(() => void portray().catch(() => undefined), 2500);
+		return () => clearTimeout(soon);
 	});
+
 
 	// Lo que los bots hacen a una hora, que lo lleva la agenda de botzcore.
 	onMount(() => agenda.begin());

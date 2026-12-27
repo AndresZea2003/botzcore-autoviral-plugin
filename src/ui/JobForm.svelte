@@ -17,7 +17,7 @@
 	const samples: { label: string; task: string; rhythm: Rhythm; time: string; area: Area }[] = [
 		{ label: 'Ideas de la semana', task: 'Proponme tres ideas nuevas para esta semana.', rhythm: 'weekly', time: '09:00', area: 'ideas' },
 		{ label: 'Huecos de mañana', task: 'Mira si mañana sale algo. Si no sale nada, busca una pieza lista y dime a qué hora sacarla.', rhythm: 'daily', time: '18:00', area: 'publicacion' },
-		{ label: 'Cifras al día', task: 'Mira en cada red cómo va lo publicado, apunta todas las cifras que veas y propón qué hacer después.', rhythm: 'daily', time: '20:00', area: 'resultados' },
+		{ label: 'Cifras al día', task: 'Mira en cada red la lista de lo publicado, sin abrir los videos uno a uno. Apunta en Autoviral los seguidores y las cifras que se vean de los 5 últimos, empezando por la red que lleve más sin mirarse. Solo lee: no publiques ni contestes.', rhythm: 'daily', time: '20:00', area: 'resultados' },
 		{ label: 'Cómo va el canal', task: 'Dime qué funcionó mejor de lo último que salió y qué repetir.', rhythm: 'weekly', time: '19:00', area: 'resultados' }
 	];
 
@@ -122,7 +122,7 @@
 			<DateTimeField label="Hasta (opcional)" problem={tried ? wrong.until : undefined} class="until" type="date" min={dayIn(Date.now())} bind:value={until} />
 		{/if}
 		{#if !alone}<ul class="settings-picks"><ToggleRow name="Avisarme cuando termine" bind:checked={notify} aside="Lo que haga queda en su chat." /></ul>{/if}
-		<p class="quiet">{alone ? `Lo hará mientras tengas ${given.name} abierta, y queda en su chat. No entra en tus redes ni publica.` : agenda.desktop(bot) ? 'Trabaja en su propio escritorio, con lo que tenga abierto allí.' : 'Escribe y te propone. No entra en tus redes ni publica.'}</p>
+		<p class="quiet">{alone ? `Lo hará mientras tengas ${given.name} abierta, y queda en su chat. No entra en tus redes ni publica.` : agenda.desktop(bot) ? 'Trabaja en su propio escritorio, con lo que tenga abierto allí. Tiene 5 minutos cada vez: si es largo, repártelo en varias tareas.' : 'Escribe y te propone. No entra en tus redes ni publica.'}</p>
 		{#if trouble}<p class="trouble" role="alert" use:inview>{trouble}</p>{/if}
 	</form>
 	{#snippet ends()}

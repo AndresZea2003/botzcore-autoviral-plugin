@@ -25,7 +25,7 @@
 		untrack(() => {
 			about = asked;
 			text = '';
-			to = desk.bots.find((one) => one.area === areas[asked.kind])?.id ?? desk.rooms[0]?.id ?? '';
+			to = desk.bots.find((one) => one.here && one.area === areas[asked.kind])?.id ?? desk.rooms[0]?.id ?? '';
 		});
 	});
 	const shut = () => (shell.consult = undefined);

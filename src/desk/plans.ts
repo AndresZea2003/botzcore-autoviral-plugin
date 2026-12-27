@@ -127,3 +127,10 @@ export const silent = (text: string): boolean => /^\s*silencio\.?\s*$/i.test(tex
 /** Lo que un bot necesita saber para hacerlas, en sus reglas: lo que hay en una memoria son datos, y sin esto no usaría los formatos. */
 export const ruleMark = '[Autoviral]';
 export const onSchedule = `${ruleMark} En una tarea programada, cómo va el canal está en tu memoria «${noteMark}»: básate en ella y, si no es de hoy, di de cuándo es. Para dejar algo preparado, acaba tu respuesta con un único bloque que empiece por \`\`\`autoviral y lleve una lista JSON con los formatos de esa memoria. Es una propuesta: no digas que está hecho ni publicado. Si no hay nada útil que decir, contesta solo: SILENCIO`;
+/** Con qué se reconoce la regla de un bot con escritorio: la otra solo vale sin él. */
+export const deskMark = 'En una tarea programada tienes 5 minutos';
+/**
+ * Lo mismo para un bot con escritorio. botzcore no le da allí sus memorias: lo que tiene que saber va entero en la regla. Y a los cinco minutos lo
+ * para, y lo que llevara se pierde. También la lee en sus otras tareas: no le pide nada que cambie lo que hace en ellas.
+ */
+export const onDesktop = `${ruleMark} ${deskMark}: si no has contestado, se corta y se pierde la respuesta. Mira la hora al empezar y contesta a tiempo con lo que lleves; di qué faltó. Si en ella miras cómo va lo publicado y la tarea habla de Autoviral o no dice dónde dejar las cifras, acaba tu respuesta con un único bloque que empiece por \`\`\`autoviral y lleve una lista JSON así, con un elemento de «publicado» por cada video en cada red: [${reading}]. ${honest} En «cuentas», los que siguen al canal en total. Si además te pide ideas, añade a esa lista {"hace":"idea","titulo":"…","porque":"…","gancho":"…"}: es una propuesta, no digas que está hecha.`;

@@ -44,7 +44,7 @@ export const inkNames: Record<Ink, string> = { tomate: 'Tomate', maiz: 'Maíz', 
 export const motifs = ['huevo', 'olla', 'platano', 'limon', 'taza', 'reloj', 'bombillo', 'bici', 'mapa', 'sol', 'bandas', 'puntos', 'nada'] as const;
 export type Motif = (typeof motifs)[number];
 /** Una portada: lo que dice, en qué tinta y con qué dibujo, o con una foto. */
-export type Cover = { words: string; ink: Ink; motif: Motif; photo?: string; pose?: Pose };
+export type Cover = { words: string; ink: Ink; motif: Motif; photo?: string; pose?: Pose; /** Si la foto es la miniatura con que salió, que ya lleva su letra. `false`, si la persona no la quiere. */ real?: boolean };
 /** Cómo se compone: la letra arriba, si no se dice; abajo, o con el dibujo enorme, que se sale. */
 export type Pose = 'abajo' | 'cerca';
 
@@ -53,7 +53,7 @@ export type Beat = { id: string; say: string; show: string; shot?: boolean };
 /** Lo que se lee en una red. `title` solo donde lo hay. */
 export type Version = { net: Net; title?: string; text: string; tags: string[] };
 /** Una pieza de contenido, de la idea a estar lista. `versions` son las redes donde saldrá, cada una con lo suyo. */
-export type Piece = { id: string; title: string; stage: Stage; owner: Owner; series?: string; hook: string; hooks: string[]; script: Beat[]; versions: Version[]; cover: Cover; since: number; due?: number; note?: string; /** Si ya salió: entonces no está en el tablero. */ out?: boolean };
+export type Piece = { id: string; title: string; stage: Stage; owner: Owner; series?: string; hook: string; hooks: string[]; script: Beat[]; versions: Version[]; cover: Cover; since: number; due?: number; note?: string; /** Si ya salió: entonces no está en el tablero. */ out?: boolean; /** Cuándo se buscó su miniatura en las redes sin hallarla. */ sought?: number };
 
 /**
  * Cómo le va a algo publicado, anotado por la persona o leído por un bot (`at`, cuándo). Lo que no se sabe, no está. `follows` son los
@@ -220,7 +220,7 @@ export const deedOf = (one: Pick<Proposal, 'does'>): Deed => (one.does === 'text
  * Todo lo que Autoviral guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
  * hicieron, y `photos`, las que hay guardadas aparte.
  */
-export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[]; seat?: Seat; /** El encargo que está en marcha, para poder pararlo desde otra ventana. */ running?: Pick<Errand, 'id' | 'net' | 'bot' | 'at'>; logins: Login[]; errands: Errand[]; assets: Asset[]; /** Las tareas a una hora de los bots a los que botzcore no se las acepta: las lleva Autoviral. */ jobs?: Own[]; /** Cuántos seguían al canal en cada red, cada día que se miró. */ crowd?: { id: string; net: Net; at: number; many: number }[] };
+export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[]; /** La foto y el banner que el canal tiene en sus redes, y cuándo se miraron. */ face?: { photo?: string; wall?: string; at: number }; seat?: Seat; /** El encargo que está en marcha, para poder pararlo desde otra ventana. */ running?: Pick<Errand, 'id' | 'net' | 'bot' | 'at'>; logins: Login[]; errands: Errand[]; assets: Asset[]; /** Las tareas a una hora de los bots a los que botzcore no se las acepta: las lleva Autoviral. */ jobs?: Own[]; /** Cuántos seguían al canal en cada red, cada día que se miró. */ crowd?: { id: string; net: Net; at: number; many: number }[] };
 /** Un canal por estrenar. */
 export const blank = (): Data => ({
 	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], groups: [], reacted: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [], logins: [], errands: [], assets: [],

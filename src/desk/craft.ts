@@ -33,12 +33,12 @@ export const roomOf = (one: Version) => netOf(one.net).limit - written(one).leng
 
 /** Una hora de partida para cada red: es orientativa, y como tal se dice. */
 const usual: Record<Net, number> = { TikTok: 19, Instagram: 18, YouTube: 17, Facebook: 12, Threads: 8, X: 9 };
-/** La hora que mejor funcionó en lo ya publicado, si hay con qué compararla: más de una hora probada, y más de una vez. */
+/** La hora que mejor funcionó en lo ya publicado, si hay con qué compararla: dos horas, y cada una probada más de una vez. */
 export function ownHour(net: Net, posts: Post[]): number | undefined {
 	const by = new Map<number, number[]>();
 	for (const one of posts) if (one.net === net && one.stats) by.set(new Date(one.at).getHours(), [...(by.get(new Date(one.at).getHours()) ?? []), one.stats.views]);
 	const means = [...by].filter(([, all]) => all.length > 1).map(([hour, all]) => ({ hour, mean: all.reduce((a, b) => a + b, 0) / all.length }));
-	return by.size > 1 ? means.sort((a, b) => b.mean - a.mean)[0]?.hour : undefined;
+	return means.length > 1 ? means.sort((a, b) => b.mean - a.mean)[0]?.hour : undefined;
 }
 /** A qué hora conviene salir en cada red: la propia y, si aún no se sabe, la de partida. */
 export const bestHour = (net: Net, posts: Post[]) => ownHour(net, posts) ?? usual[net];
