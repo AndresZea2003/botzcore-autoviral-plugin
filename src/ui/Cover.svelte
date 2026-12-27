@@ -14,6 +14,17 @@
 	let lost = $state<string>();
 	/** La miniatura con que salió va sola. Mientras no se tenga, o si la red la quitó, se ve el afiche. */
 	const real = $derived(!!cover.real && !!photo && lost !== photo);
+	/** Lo que mide la miniatura: una horizontal, recortada a lo alto, no se entiende. Va entera, con ella misma de fondo. */
+	let shape = $state<{ of: string; wide: boolean }>();
+	$effect(() => {
+		if (!real || !photo || shape?.of === photo) return;
+		const of = photo;
+		const one = new Image();
+		one.onload = () => (shape = { of, wide: one.naturalWidth > one.naturalHeight });
+		one.src = of;
+		return () => (one.onload = null);
+	});
+	const wide = $derived(real && shape?.of === photo && !!shape?.wide);
 	const pictured = $derived(real || (!!cover.photo && !cover.real));
 	const drawn = $derived(cover.motif !== 'nada' && !pictured);
 	const pattern = $derived(cover.motif === 'bandas' || cover.motif === 'puntos');
@@ -36,7 +47,7 @@
 <svg class="cover" viewBox="0 0 {width} {height}" role="img" aria-label="Portada: {cover.words.replace(/\n/g, ' ')}" style:--ground={ground} style:--letter={letter} style:--second={second}>
 	<rect {width} {height} fill={ground} />
 	{#if pictured}
-		{#if photo}<image href={photo} {width} {height} preserveAspectRatio="xMidYMid slice" onerror={() => (lost = photo)} />{/if}
+		{#if photo}<image href={photo} {width} {height} preserveAspectRatio="xMidYMid slice" onerror={() => (lost = photo)} />{#if wide}<rect {width} {height} fill="#000" opacity="0.62" /><image href={photo} {width} {height} preserveAspectRatio="xMidYMid meet" />{/if}{/if}
 		{#if lines.length}<rect y={top - side} {width} height={height - top + side} fill={ground} />{/if}
 	{:else if drawn}
 		<g transform={place}><Motif name={cover.motif} /></g>

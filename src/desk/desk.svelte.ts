@@ -1,3 +1,4 @@
+import { calm } from './calm';
 import { lookOf, mentionPartsOf } from '@botzcore/ui';
 import { untrack } from 'svelte';
 import { choicesIn, pendingIn, saidIn, type Pending } from '../shell/asked';
@@ -98,6 +99,8 @@ class Desk {
 	#read = -1;
 	/** Si se está pendiente de cualquier cambio. */
 	#alert = false;
+	/** Si ya se está pendiente de cualquier cambio. */
+	#awake = $state(false);
 	/** Si se quiso guardar mientras ya se estaba guardando. */
 	#missed = false;
 	/** Cuándo se tecleó lo último, para no guardar a mitad de una palabra. */
@@ -198,6 +201,8 @@ class Desk {
 	save() {
 		const turn = this.#turn;
 		if (this.phase !== 'ready' || this.#left) return;
+		// Leerlo todo espera a que la página esté pintada. Lo que cambie antes se ve al leerlo.
+		if (!this.#awake) return calm(() => (this.#awake = true));
 		if (turn === this.#read) {
 			this.#alert = false;
 			return this.#soon();

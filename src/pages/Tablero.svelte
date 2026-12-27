@@ -32,6 +32,17 @@
 		if (chip) chips?.scrollTo({ left: chip.offsetLeft - (chips.clientWidth - chip.offsetWidth) / 2, behavior: 'smooth' });
 	});
 
+	/** En el teléfono solo se ve una etapa: se pintan esa y las de al lado, y lo ya pintado se queda. */
+	let drawn = $state<Record<number, true>>({ 0: true });
+	$effect(() => {
+		const now = lane;
+		const wait = setTimeout(() => {
+			for (const one of [now - 1, now, now + 1]) drawn[one] = true;
+		}, 120);
+		return () => clearTimeout(wait);
+	});
+	const draws = (index: number) => !shell.phone.current || index === lane || !!drawn[index];
+
 	let carried = $state<string>();
 	let over = $state<Stage>();
 	function drop(event: DragEvent, stage: Stage) {
@@ -59,7 +70,7 @@
 			</div>
 		{/if}
 		<div class="board" bind:this={board} onscroll={({ currentTarget: it }) => (lane = Math.round(it.scrollLeft / it.clientWidth))}>
-			{#each lanes as lane (lane.value)}
+			{#each lanes as lane, index (lane.value)}
 				<section
 					class:over={over === lane.value}
 					aria-label="{lane.label}: {lane.pieces.length}"
@@ -69,12 +80,12 @@
 				>
 					<h2 class="part-title"><span class="cut">{lane.label}</span><span class="count figures">{lane.pieces.length}</span></h2>
 					<div class="cards">
-						{#each lane.pieces.slice(0, seen[lane.value] ?? batch) as piece (piece.id)}
+						{#each (draws(index) ? lane.pieces.slice(0, seen[lane.value] ?? batch) : []) as piece (piece.id)}
 							<div animate:flip={eased(280)}><PieceCard {piece} lifted={carried === piece.id} onlift={() => (carried = piece.id)} ondrop={() => (carried = over = undefined)} /></div>
 						{:else}
-							<p class="empty">{shell.phone.current || whose !== 'todas' ? 'Nada en esta etapa.' : 'Arrastra aquí una pieza.'}</p>
+							{#if !lane.pieces.length}<p class="empty">{shell.phone.current || whose !== 'todas' ? 'Nada en esta etapa.' : 'Arrastra aquí una pieza.'}</p>{/if}
 						{/each}
-						{#if lane.pieces.length > (seen[lane.value] ?? batch)}{#key seen[lane.value]}<div {@attach near(() => (seen[lane.value] = (seen[lane.value] ?? batch) + batch))}></div>{/key}{/if}
+						{#if draws(index) && lane.pieces.length > (seen[lane.value] ?? batch)}{#key seen[lane.value]}<div {@attach near(() => (seen[lane.value] = (seen[lane.value] ?? batch) + batch))}></div>{/key}{/if}
 						{#if lane.value !== 'lista'}<button type="button" class="more" aria-label="Nueva pieza en {lane.label}" onclick={() => (shell.piece = { stage: lane.value })}><Plus size={16} strokeWidth={1.75} />Añadir</button>{/if}
 					</div>
 				</section>
