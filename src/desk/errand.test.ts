@@ -17,7 +17,7 @@ describe('lo que contesta un bot dentro de una red', () => {
 		const got = heard(said({ fin: 'Listo', comentarios: [{ quien: 'ana', texto: '¿Cuánto?', tipo: 'raro' }, { quien: '', texto: 'x' }], cifras: [{ publicacion: 'abcdef12', vistas: 120, guardados: -4 }, { publicacion: 'abcdef12', vistas: '12' }] }));
 		if (!('end' in got)) throw new Error('no acabó');
 		expect(got.end.comments).toEqual([{ who: 'ana', text: '¿Cuánto?', kind: 'elogio', private: false }]);
-		expect(got.end.stats).toEqual([{ post: 'abcdef12', stats: { views: 120, saves: 0, follows: 0 } }]);
+		expect(got.end.stats).toEqual([{ post: 'abcdef12', stats: { views: 120 } }]);
 	});
 	test('sin un bloque que se entienda, lo que dijo', () => {
 		expect(heard('Hola')).toEqual({ lost: 'Hola' });

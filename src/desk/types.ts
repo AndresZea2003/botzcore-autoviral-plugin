@@ -55,10 +55,13 @@ export type Version = { net: Net; title?: string; text: string; tags: string[] }
 /** Una pieza de contenido, de la idea a estar lista. `versions` son las redes donde saldrá, cada una con lo suyo. */
 export type Piece = { id: string; title: string; stage: Stage; owner: Owner; series?: string; hook: string; hooks: string[]; script: Beat[]; versions: Version[]; cover: Cover; since: number; due?: number; note?: string; /** Si ya salió: entonces no está en el tablero. */ out?: boolean };
 
-/** Cómo le fue a algo publicado, anotado por la persona. `kept` es qué parte del video se ve de media, de 0 a 1, si se sabe. */
-export type Stats = { views: number; saves: number; follows: number; kept?: number };
+/**
+ * Cómo le va a algo publicado, anotado por la persona o leído por un bot (`at`, cuándo). Lo que no se sabe, no está. `follows` son los
+ * seguidores que trajo; `kept`, qué parte del video se ve de media, de 0 a 1, y `seconds`, cuánto.
+ */
+export type Stats = { views: number; saves?: number; follows?: number; kept?: number; likes?: number; comments?: number; shares?: number; seconds?: number; at?: number };
 /** Una pieza en una red, a una hora. */
-export type Post = { id: string; piece: string; net: Net; at: number; by: Owner; done?: boolean; stats?: Stats };
+export type Post = { id: string; piece: string; net: Net; at: number; by: Owner; done?: boolean; stats?: Stats; link?: string; /** Las vistas que tenía cada vez que se miró. */ trail?: { id: string; at: number; views: number }[] };
 
 /** Algo de lo que se podría hacer una pieza: propio, o de un bot. `cover`, si la tiene, es para entenderla de un vistazo, y será su primera portada. */
 export type Idea = { id: string; title: string; why: string; hook?: string; net?: Net; by: Owner; at: number; cover?: Cover };
@@ -217,7 +220,7 @@ export const deedOf = (one: Pick<Proposal, 'does'>): Deed => (one.does === 'text
  * Todo lo que Autoviral guarda. `id` dice de qué canal es; `past` son los bots que ya no están en el equipo, para saber de quién es lo que
  * hicieron, y `photos`, las que hay guardadas aparte.
  */
-export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[]; seat?: Seat; /** El encargo que está en marcha, para poder pararlo desde otra ventana. */ running?: Pick<Errand, 'id' | 'net' | 'bot' | 'at'>; logins: Login[]; errands: Errand[]; assets: Asset[]; /** Las tareas a una hora de los bots a los que botzcore no se las acepta: las lleva Autoviral. */ jobs?: Own[] };
+export type Data = { v: 1; id: string; name: string; accounts: { net: Net; account: string }[]; team: Member[]; groups: Group[]; /** Con qué reaccionó la persona a cada mensaje: `id` es el del mensaje. */ reacted: { id: string; emoji: string }[]; past: { id: string; name: string }[]; recipes: Recipe[]; ideas: Idea[]; pieces: Piece[]; posts: Post[]; comments: Comment[]; kit: Kit; tasks: Task[]; events: Happening[]; proposals: Proposal[]; goal?: Goal; photos: { id: string; at: number }[]; seat?: Seat; /** El encargo que está en marcha, para poder pararlo desde otra ventana. */ running?: Pick<Errand, 'id' | 'net' | 'bot' | 'at'>; logins: Login[]; errands: Errand[]; assets: Asset[]; /** Las tareas a una hora de los bots a los que botzcore no se las acepta: las lleva Autoviral. */ jobs?: Own[]; /** Cuántos seguían al canal en cada red, cada día que se miró. */ crowd?: { id: string; net: Net; at: number; many: number }[] };
 /** Un canal por estrenar. */
 export const blank = (): Data => ({
 	v: 1, id: crypto.randomUUID(), name: '', accounts: [], team: [], groups: [], reacted: [], past: [], recipes: [], ideas: [], pieces: [], posts: [], comments: [], tasks: [], events: [], proposals: [], photos: [], logins: [], errands: [], assets: [],

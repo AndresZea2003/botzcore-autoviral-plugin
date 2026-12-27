@@ -34,6 +34,8 @@ da la dirección y es por lo que botzcore guarda los datos, así que cambiarlo d
 - **Tus redes.** La persona entra una vez en cada red (TikTok, Instagram, YouTube, Facebook, Threads, X) y esa sesión vale para todos los bots
   del proyecto. Entra ella, en la página de la red: Autoviral no ve ni guarda contraseñas. Por cada red se elige si un bot solo mira, prepara
   y pregunta, o lo hace solo; lo hace cumplir el programa (`engine/`), no el bot.
+- **Las cifras.** Un bot apunta lo que lee en las redes, también de lo que se publicó por fuera, con `{"hace":"cifras"}` (`src/desk/figures.ts`):
+  vistas, me gusta, comentarios, compartidos, guardados, seguidores y cuánto se ve. Lo que no leyó queda sin saberse, no en cero.
 - **Los encargos.** Un bot revisa comentarios, trae cifras, publica o contesta dentro de una red, uno cada vez. Se ve en directo, se le toma el
   control y se para. Si no se sabe si algo salió, se dice y no se repite.
 - **Los recursos.** Una carpeta con referencias y con lo que hacen los bots, de todos o de uno. El bot ve la lista y pide lo que quiere mirar.

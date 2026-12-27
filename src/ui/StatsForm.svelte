@@ -6,27 +6,29 @@
 	import NetMark from './NetMark.svelte';
 	import { shell } from './shell.svelte';
 
-	// Las cifras de algo publicado, como las dice cada red: las copia la persona. Las vistas bastan.
-	type Row = { id: string; views?: number | null; saves?: number | null; follows?: number | null; kept?: number | null };
+	// Las cifras de algo publicado, como las dice cada red: las copia la persona, o las corrige si las leyó un bot. Las vistas bastan.
+	const columns = [['views', 'Vistas'], ['likes', 'Me gusta'], ['comments', 'Comentarios'], ['shares', 'Compartidos'], ['saves', 'Guardados'], ['follows', 'Seguidores'], ['kept', '% que se ve'], ['seconds', 'Segundos vistos']] as const;
+	type Key = (typeof columns)[number][0];
+	type Row = { id: string } & { [key in Key]?: number | null };
 	let rows = $state<Row[]>([]);
 	const piece = $derived(desk.piece(shell.noting));
 	const posts = $derived(piece ? desk.postsOf(piece.id).filter((one) => one.done) : []);
+	const shown = (stats?: Stats) => Object.fromEntries(columns.map(([key]) => [key, key === 'kept' && stats?.kept !== undefined ? Math.round(stats.kept * 1000) / 10 : stats?.[key]])) as Omit<Row, 'id'>;
 	$effect(() => {
 		if (!shell.noting) return;
-		untrack(() => (rows = posts.map(({ id, stats }) => ({ id, views: stats?.views, saves: stats?.saves, follows: stats?.follows, kept: stats?.kept === undefined ? undefined : Math.round(stats.kept * 100) }))));
+		untrack(() => (rows = posts.map(({ id, stats }) => ({ id, ...shown(stats) }))));
 	});
 	const shut = () => (shell.noting = undefined);
-	const whole = (value?: number | null) => Math.max(0, Math.round(value ?? 0));
 	function done(event: SubmitEvent) {
 		event.preventDefault();
-		for (const row of rows) {
-			const had = desk.post(row.id)?.stats;
-			const next: Stats | undefined = row.views == null ? undefined : { views: whole(row.views), saves: whole(row.saves), follows: whole(row.follows), ...(row.kept != null && { kept: Math.min(100, whole(row.kept)) / 100 }) };
-			if (JSON.stringify(had) !== JSON.stringify(next)) desk.note(row.id, next);
+		for (const { id, ...row } of rows) {
+			const had = shown(desk.post(id)?.stats);
+			if (columns.every(([key]) => (row[key] ?? undefined) === had[key])) continue;
+			const said = columns.flatMap(([key]) => (row[key] == null ? [] : [[key, key === 'kept' ? Math.min(100, Math.max(0, row[key])) / 100 : key === 'seconds' ? Math.max(0, row[key]) : Math.max(0, Math.round(row[key]))]]));
+			desk.note(id, row.views == null ? undefined : (Object.fromEntries(said) as Stats));
 		}
 		shut();
 	}
-	const columns = [['views', 'Vistas'], ['saves', 'Guardados'], ['follows', 'Seguidores'], ['kept', '% que se ve']] as const;
 </script>
 
 <Modal open={!!shell.noting} title="Anotar cifras" width="34rem" onclose={shut}>
@@ -37,7 +39,7 @@
 			{#if net}
 				<fieldset>
 					<legend><NetMark {net} size={20} />{net}</legend>
-					{#each columns as [key, label] (key)}<label><span class="quiet">{label}</span><input class="settings-input figures" type="number" inputmode="numeric" min="0" max={key === 'kept' ? 100 : undefined} bind:value={row[key]} /></label>{/each}
+					{#each columns as [key, label] (key)}<label><span class="quiet">{label}</span><input class="settings-input figures" type="number" inputmode={key === 'kept' || key === 'seconds' ? 'decimal' : 'numeric'} step={key === 'kept' || key === 'seconds' ? '0.1' : '1'} min="0" max={key === 'kept' ? 100 : undefined} bind:value={row[key]} /></label>{/each}
 				</fieldset>
 			{/if}
 		{/each}

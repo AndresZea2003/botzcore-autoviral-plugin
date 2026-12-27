@@ -8,9 +8,10 @@ import { places } from '../shell/places.svelte';
 import { adapt, median } from './craft';
 import { craftOf } from './crafts';
 import { later, pause } from '../shell/pace';
+import { counted, green, matching, measure, pieceOf, steady, type Figures } from './figures';
 import { among, compose, given, heardFrom, noted, offered, passed, plainly, wantsScreen, type Mark } from './pact';
 import { ruleMark, silent } from './plans';
-import { brief, daysTo, due as dueOn, moment, times } from './said';
+import { brief, daysTo, due as dueOn, moment, plural, times } from './said';
 import { blank, deedOf, stageName, type About, type Action, type Beat, type Bot, type Called, type Comment, type Cover, type Craft, type Data, type Deed, type Doing, type Group, type Happening, type Idea, type Line, type Member, type Net, type Owner, type Permit, type Piece, type Post, type Proposal, type Recipe, type Room, type Stage, type Stats, type Task, type Trigger, type Version } from './types';
 
 // Lo que se sabe del canal y lo que se puede hacer con ello. Se guarda en botzcore (shell/kept), y los bots y lo que se habla con ellos son
@@ -43,6 +44,11 @@ const keptOf = (posts: Post[]) => {
 };
 /** Lo que hizo un bot por su cuenta, en una línea. */
 const didOf: Record<Proposal['does'], string> = { publicar: 'programó una pieza', responder: 'preparó una respuesta', guion: 'escribió un guion', textos: 'escribió los textos', portada: 'cambió una portada', plan: 'hizo un plan', idea: 'guardó una idea', mover: 'movió una pieza', tarea: 'te dejó una tarea', marca: 'añadió una regla a tu marca', red: 'empezó un encargo en tus redes' };
+/** Lo que se ve de normal. Lo recién salido no cuenta, si hay más: aún no ha dado lo suyo. */
+const usualOf = (all: Pick<Outcome, 'views' | 'at'>[]) => {
+	const ripe = all.filter((one) => !green(one.at));
+	return median((ripe.length ? ripe : all).map((one) => one.views));
+};
 const linesOf = (rules: string) => rules.split('\n').map((one) => one.trim()).filter(Boolean);
 
 /** Lo que un bot ofrece en el Estudio para una pieza: se usa, o se deja. */
@@ -382,7 +388,12 @@ class Desk {
 
 	/** Empieza una pieza. Su id. */
 	start(what: Pick<Piece, 'title'> & Partial<Piece>): string {
-		const id = fresh();
+		const id = this.#make(what);
+		this.#log('yo', `Empezó «${what.title}».`, id);
+		return id;
+	}
+	#make(what: Pick<Piece, 'title'> & Partial<Piece>): string {
+		const id = what.id ?? fresh();
 		const inks = ['maiz', 'tomate', 'cielo', 'mata', 'rosa', 'noche', 'papel'] as const;
 		const motifs = ['bandas', 'sol', 'puntos'] as const;
 		const nth = this.data.pieces.length;
@@ -393,7 +404,6 @@ class Desk {
 			cover: { words: [words.slice(0, half).join(' '), words.slice(half).join(' ')].filter(Boolean).join('\n'), ink: inks[nth % inks.length], motif: motifs[nth % motifs.length] },
 			...what, id
 		});
-		this.#log('yo', `Empezó «${what.title}».`, id);
 		return id;
 	}
 	move(id: string, stage: Stage) {
@@ -482,7 +492,44 @@ class Desk {
 	/** Las cifras de una publicación, como las lee la persona en su red. Ninguna, y se quitan. */
 	note(id: string, stats?: Stats) {
 		const one = this.post(id);
-		if (one) this.#act(stats ? `Cifras de ${one.net} anotadas` : `Se quitaron las cifras de ${one.net}`, () => (one.stats = stats));
+		if (one) this.#act(stats ? `Cifras de ${one.net} anotadas` : `Se quitaron las cifras de ${one.net}`, () => {
+			// Lo que la persona deja escrito es todo lo que hay: lo que borró, no se queda.
+			one.stats = undefined;
+			if (stats) measure(one, stats, Date.now());
+			else one.trail = undefined;
+		});
+	}
+	/** Lo que un bot leyó en las redes: pone al día lo que ya se tenía y apunta lo que se publicó por fuera. No pide permiso, que no cambia nada de nadie. */
+	#reckon(bot: string, from: string, at: number, { posts, crowd }: Figures) {
+		let [added, known] = [0, 0];
+		for (const [nth, one] of posts.entries()) {
+			let post = matching(one, this.data);
+			if (!post && (!one.net || !(one.title || pieceOf(one, this.data)))) continue;
+			if (!post) {
+				const had = pieceOf(one, this.data);
+				const when = Math.min(one.at ?? at, at);
+				const piece = had?.id ?? this.#make({ title: one.title, owner: bot, stage: 'lista', out: true, since: when, id: steady(`${from} pieza ${nth}`) });
+				if (had && !this.postsOf(had.id).some((it) => !it.done)) had.out = true;
+				const id = steady(`${from} salida ${nth}`);
+				this.data.posts.push({ id, piece, net: one.net!, at: when, by: bot, done: true });
+				post = this.data.posts.find((it) => it.id === id)!;
+				added++;
+			} else known++;
+			if (!post.done) {
+				// Estaba programada y ya se ve en la red: salió.
+				const piece = this.piece(post.piece);
+				post.done = true;
+				post.at = Math.min(one.at ?? post.at, at);
+				if (piece && !this.data.posts.some((it) => it.piece === piece.id && !it.done)) piece.out = true;
+			}
+			if (one.link) post.link = one.link;
+			measure(post, one.stats, at);
+		}
+		// Lo leído no se vuelve a leer: deshacer lo de antes se lo llevaría.
+		this.last = undefined;
+		for (const one of crowd) this.data.crowd = counted(this.data.crowd ?? [], one.net, one.many, at);
+		if (added) this.#log(bot, `Apuntó ${plural(added, 'publicación', 'publicaciones')} con sus cifras.`);
+		else if (known || crowd.length) this.#log(bot, 'Puso al día las cifras.');
 	}
 	/** Lo que ya salió, lo último primero. */
 	readonly out = $derived(this.data.pieces.filter((one) => one.out).map((piece) => ({ piece, at: Math.max(...this.postsOf(piece.id).map((one) => one.at), piece.since) })).sort((a, b) => b.at - a.at));
@@ -493,16 +540,16 @@ class Desk {
 		const all = [...grouped(this.#seen, (one) => one.piece)].flatMap(([id, posts]) => {
 			const piece = this.piece(id);
 			if (!piece) return [];
-			const sum = (key: 'views' | 'saves' | 'follows') => posts.reduce((all, one) => all + one.stats![key], 0);
+			const sum = (key: 'views' | 'saves' | 'follows') => posts.reduce((all, one) => all + (one.stats![key] ?? 0), 0);
 			const views = sum('views');
 			return [{ piece, posts, views, saves: sum('saves'), follows: sum('follows'), kept: keptOf(posts), at: Math.max(...posts.map((one) => one.at)), times: 1 }];
 		});
-		const normal = median(all.map((one) => one.views)) || 1;
+		const normal = usualOf(all) || 1;
 		return all.map((one) => ({ ...one, times: one.views / normal })).sort((a, b) => b.at - a.at);
 	});
 	outcomeOf = (piece: string) => this.outcomes.find((one) => one.piece.id === piece);
 	/** Lo que se ve de normal una pieza de este canal: la del medio, para que una que despegó no engañe. */
-	readonly normal = $derived(median(this.outcomes.map((one) => one.views)));
+	readonly normal = $derived(usualOf(this.outcomes));
 
 	// Las ideas.
 	readonly ideas = $derived([...this.data.ideas].sort((a, b) => b.at - a.at));
@@ -687,7 +734,7 @@ class Desk {
 	readonly growth = $derived.by(() => {
 		const goal = this.data.goal;
 		if (!goal) return;
-		const won = this.data.posts.filter((one) => one.stats && one.at >= goal.since).reduce((sum, one) => sum + one.stats!.follows, 0);
+		const won = this.data.posts.filter((one) => one.stats && one.at >= goal.since).reduce((sum, one) => sum + (one.stats!.follows ?? 0), 0);
 		return { ...goal, won, left: Math.max(0, daysTo(goal.until)), steps: this.data.tasks.filter((one) => one.goal === goal.id).sort((a, b) => a.due - b.due) };
 	});
 	dropGoal() {
@@ -1087,13 +1134,14 @@ class Desk {
 			if (said.at <= since) continue;
 			one.heard = Math.max(one.heard ?? 0, said.at);
 			const focus = mark.studio ?? (mark.about?.kind === 'pieza' ? mark.about.id : undefined);
-			const { hooks, proposals, looks, saves, pictures, covers } = offered(said.text, { id: said.id, bot: one.id, at: said.at }, this.data, focus);
+			const { hooks, proposals, looks, saves, pictures, covers, figures } = offered(said.text, { id: said.id, bot: one.id, at: said.at }, this.data, focus);
 			const here = mark.studio && this.helping?.bot === one.id && this.helping.piece === mark.studio;
 			const hinted = here ? this.#hint(mark.studio!, { bot: one.id, asked, words: wantsScreen(said.text) ? `${plainly(said.text)} Actívasela en su chat.`.trim() : plainly(said.text) || 'Mira a ver qué te parece.' }, hooks, proposals) : undefined;
 			// Lo que se le pidió en el estudio y se ve allí, ya está leído.
 			if (here && !wantsScreen(said.text)) one.seen = Math.max(one.seen ?? 0, said.at);
 			// Entrar en una red es de la persona, que está delante: lo que se dejó pensado a otra hora no lo empieza al abrir.
 			for (const it of proposals) if (it !== hinted) this.offer(it, alone && it.does === 'red');
+			if (figures.posts.length || figures.crowd.length) this.#reckon(one.id, said.id, said.at, figures);
 			for (const it of covers) {
 				const idea = this.idea(it.idea);
 				if (idea) idea.cover = it.cover;

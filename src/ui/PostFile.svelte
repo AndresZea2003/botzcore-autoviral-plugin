@@ -5,7 +5,8 @@
 	import Team from '@lucide/svelte/icons/bot-message-square';
 	import X from '@lucide/svelte/icons/x';
 	import { desk } from '../desk/desk.svelte';
-	import { brief, count, moment, share, stop, times } from '../desk/said';
+	import { green, pulseOf } from '../desk/figures';
+	import { brief, count, moment, plural, share, stop, times } from '../desk/said';
 	import type { Net, Piece } from '../desk/types';
 	import Cover from './Cover.svelte';
 	import NetMark from './NetMark.svelte';
@@ -17,8 +18,15 @@
 	const one = $derived(desk.outcomeOf(piece.id));
 	let picked = $state<Net>();
 	const post = $derived(one?.posts.find((it) => it.net === picked) ?? one?.posts[0]);
+	const pulse = $derived(post && pulseOf(post));
+	const figures = $derived.by(() => {
+		const it = post?.stats;
+		if (!it) return [];
+		const some = [['Vistas', it.views], ['Me gusta', it.likes], ['Comentarios', it.comments], ['Compartidos', it.shares], ['Guardados', it.saves], ['Seguidores nuevos', it.follows]] as const;
+		return [...some.flatMap(([name, much]) => (much === undefined ? [] : [[name, count(much)]])), ...(it.kept === undefined ? [] : [['Se ve de media', share(it.kept)]]), ...(it.seconds === undefined ? [] : [['Tiempo visto', `${it.seconds.toLocaleString('es-CO')} s`]])];
+	});
 	const said = $derived(desk.comments.filter((it) => it.piece === piece.id));
-	const verdict = $derived(!one ? '' : one.times >= 1.6 ? 'Despegó. Vale la pena hacer otra.' : one.times >= 0.85 ? 'Fue como suele ir tu canal.' : 'Se quedó por debajo de lo tuyo.');
+	const verdict = $derived(!one ? '' : one.times >= 1.6 ? 'Despegó. Vale la pena hacer otra.' : one.times >= 0.85 ? 'Fue como suele ir tu canal.' : green(one.at) ? 'Acaba de salir: aún es pronto.' : 'Se quedó por debajo de lo tuyo.');
 </script>
 
 <div class="file-head">
@@ -40,8 +48,10 @@
 				{#each one.posts as it (it.id)}<button type="button" class="toggle" aria-pressed={it === post} onclick={() => (picked = it.net)}><NetMark net={it.net} size={22} /><span class="figures">{brief(it.stats?.views ?? 0)}</span></button>{/each}
 			</div>
 			<dl>
-				{#each [['Vistas', count(post.stats.views)], ['Guardados', count(post.stats.saves)], ['Seguidores nuevos', count(post.stats.follows)], ...(post.stats.kept === undefined ? [] : [['Se ve de media', share(post.stats.kept)]])] as [name, much] (name)}<div><dt>{name}</dt><dd class="figures">{much}</dd></div>{/each}
+				{#each figures as [name, much] (name)}<div><dt>{name}</dt><dd class="figures">{much}</dd></div>{/each}
 			</dl>
+			{#if pulse}<p class="quiet note">{pulse.past ? 'Ya pasó su mejor momento.' : pulse.hourly >= 1 ? `Gana ${plural(Math.round(pulse.hourly), 'vista', 'vistas')} por hora.` : 'Ya casi no gana vistas.'}</p>{/if}
+			{#if post.stats.at || post.link}<p class="quiet note">{#if post.stats.at}{stop(`Cifras de ${moment(post.stats.at).toLowerCase()}`)}{/if}{#if post.link}{' '}<a href={post.link} target="_blank" rel="noopener noreferrer">Ver en {post.net}</a>{/if}</p>{/if}
 		</section>
 	{:else}
 		<p class="quiet">Aún no sé cómo le fue: anota sus cifras y te lo digo.</p>
@@ -102,6 +112,20 @@
 	dd {
 		font-size: 0.9375rem;
 		font-weight: 600;
+	}
+	.note {
+		margin-top: 0.75rem;
+		font-size: 0.8125rem;
+		line-height: 1.25rem;
+
+		& + & {
+			margin-top: 0.125rem;
+		}
+		& a {
+			color: var(--color-ink);
+			text-decoration: underline;
+			text-underline-offset: 0.2em;
+		}
 	}
 	.told {
 		display: grid;

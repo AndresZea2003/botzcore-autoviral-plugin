@@ -17,6 +17,7 @@
 	const samples: { label: string; task: string; rhythm: Rhythm; time: string; area: Area }[] = [
 		{ label: 'Ideas de la semana', task: 'Proponme tres ideas nuevas para esta semana.', rhythm: 'weekly', time: '09:00', area: 'ideas' },
 		{ label: 'Huecos de mañana', task: 'Mira si mañana sale algo. Si no sale nada, busca una pieza lista y dime a qué hora sacarla.', rhythm: 'daily', time: '18:00', area: 'publicacion' },
+		{ label: 'Cifras al día', task: 'Mira en cada red cómo va lo publicado, apunta todas las cifras que veas y propón qué hacer después.', rhythm: 'daily', time: '20:00', area: 'resultados' },
 		{ label: 'Cómo va el canal', task: 'Dime qué funcionó mejor de lo último que salió y qué repetir.', rhythm: 'weekly', time: '19:00', area: 'resultados' }
 	];
 

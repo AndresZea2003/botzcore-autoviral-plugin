@@ -214,7 +214,7 @@ class Errands {
 		for (const one of unseen(net, end.comments, desk.data.comments)) desk.receive({ net, who: one.who, text: one.text, kind: one.kind, ...(one.private && { private: true }) });
 		for (const one of end.stats) {
 			const post = desk.data.posts.find((it) => it.net === net && it.done && it.id.startsWith(one.post));
-			if (post) desk.note(post.id, { ...one.stats, ...(post.stats?.kept !== undefined && { kept: post.stats.kept }) });
+			if (post) desk.note(post.id, { ...post.stats, ...one.stats });
 		}
 	}
 }

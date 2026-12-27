@@ -1,4 +1,5 @@
-import { cut } from './craft';
+import { cut, median } from './craft';
+import { crowdOf, figuresIn, green, honest, reading, toldOf, type Figures } from './figures';
 import { daysTo } from './said';
 import { inks, motifs, nets, stages, type About, type Beat, type Bot, type Cover, type Data, type Deed, type Ink, type Net, type Permit, type Pose, type Proposal, type Stage, type Version } from './types';
 
@@ -63,13 +64,27 @@ export function boardOf(data: Pick<Data, 'pieces' | 'posts'>, most = 20): string
 		return `${short(one.id)} ${one.stage} «${cut(one.title, 70)}» ${one.versions.map((it) => it.net).join('+') || '-'} ${next ? stamp(next.at) : 'sin fecha'}`;
 	})] : [];
 }
-/** Cómo le fue a lo último que salió. */
-export function resultsOf(data: Pick<Data, 'pieces' | 'posts'>, most = 10): string[] {
-	const results = data.pieces.filter((one) => one.out).flatMap((one) => {
-		const all = data.posts.filter((it) => it.piece === one.id && it.stats);
-		return all.length ? [{ one, views: all.reduce((sum, it) => sum + it.stats!.views, 0), follows: all.reduce((sum, it) => sum + it.stats!.follows, 0), at: Math.max(...all.map((it) => it.at)) }] : [];
-	}).sort((a, b) => b.at - a.at).slice(0, most);
-	return results.length ? ['Publicado, con las cifras que anotó la persona:', ...results.map(({ one, views, follows, at }) => `${short(one.id)} «${cut(one.title, 60)}» ${stamp(at)} ${views} vistas, ${follows} seguidores`)] : ['Todavía no hay cifras de lo publicado: no te las inventes.'];
+/** Cómo le fue a lo último que salió, con todo lo que se sabe de ello, y qué fue lo mejor y lo peor: de ahí salen las ideas. */
+export function resultsOf(data: Pick<Data, 'pieces' | 'posts' | 'crowd'>, most = 10): string[] {
+	const out = data.pieces.filter((one) => one.out).map((one) => {
+		const all = data.posts.filter((it) => it.piece === one.id && it.done);
+		const seen = all.filter((it) => it.stats);
+		return { one, all, seen, views: seen.reduce((sum, it) => sum + it.stats!.views, 0), at: Math.max(one.since, ...all.map((it) => it.at)) };
+	}).sort((a, b) => b.at - a.at);
+	const results = out.filter((it) => it.seen.length);
+	const blind = out.filter((it) => !it.seen.length).slice(0, 5);
+	const crowd = crowdOf(data);
+	const lines = results.length ? ['Publicado, con sus cifras (id, título, cuándo). Lo que no se dice no se sabe:', ...results.slice(0, most).map(({ one, seen, at }) => `${short(one.id)} «${cut(one.title, 60)}» ${stamp(at)} ${seen.map(toldOf).join('; ')}`)] : ['Todavía no hay cifras de lo publicado: no te las inventes.'];
+	const ripe = results.filter((it) => !green(it.at));
+	if (ripe.length > 2) {
+		const normal = median(ripe.map((it) => it.views)) || 1;
+		const ranked = [...ripe].sort((a, b) => b.views - a.views);
+		const say = ({ one, views }: (typeof results)[number]) => `«${cut(one.title, 60)}»${one.hook ? `, que empieza «${cut(one.hook, 80)}»,` : ''} con ${(views / normal).toFixed(1).replace('.', ',')} veces lo normal`;
+		lines.push(`Lo que mejor fue: ${say(ranked[0])}. Lo que peor: ${say(ranked.at(-1)!)}. Si propones algo, apóyate en estas cifras y di en cuáles.`);
+	}
+	if (blind.length) lines.push(`Publicado, sin cifras aún: ${blind.map(({ one }) => `${short(one.id)} «${cut(one.title, 40)}»`).join(', ')}`);
+	if (crowd.length) lines.push(`Siguen al canal: ${crowd.map((it) => `${it.net} ${it.many}${it.gained ? ` (${it.gained > 0 ? '+' : ''}${it.gained} en los últimos días)` : ''}`).join(', ')}`);
+	return lines;
 }
 
 /** Lo que se le manda a un bot: lo que dice la persona y, aparte, cómo está el canal. */
@@ -86,6 +101,7 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'> & { id?
 	if (mark.note) lines.push('La persona te mandó una nota de voz, que va adjunta: óyela y contesta a lo que dice, sin contarle que la oíste. Aunque solo contestes, deja siempre en ese bloque lo que dice: ella no lo ve. Si no puedes oírla, dilo y pídele que lo escriba.');
 	if (mark.pictured) lines.push('Quiere ver cada idea en una imagen. Pon «portada» en todas. Y si tienes una herramienta para generar imágenes, genera además una por idea, vertical, sin letras y en el mismo orden, y pon en «imagen» su número; si no la tienes, no pongas «imagen» ni lo comentes.');
 	lines.push(...more);
+	lines.push(`Si miraste en las redes cómo va lo publicado, déjalo apuntado en ese mismo bloque, también lo que no salió de aquí; no pide permiso: ${reading}. ${honest} En «cuentas», los que siguen al canal en total.`);
 	lines.push(...folder(data, bot.id));
 	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
 	const brand = brandOf(kit);
@@ -176,10 +192,10 @@ export function noted(said: string): string | undefined {
 }
 
 /** `looks` son los recursos que quiere mirar; `saves`, los archivos de su respuesta que guarda, contando desde uno; `pictures`, qué imagen es de qué idea. */
-export type Offered = { hooks: string[]; proposals: Proposal[]; looks: string[]; saves: { file: number; name: string; about: string }[]; pictures: { idea: string; title: string; picture: number }[]; covers: { idea: string; cover: Cover }[] };
+export type Offered = { hooks: string[]; proposals: Proposal[]; looks: string[]; saves: { file: number; name: string; about: string }[]; pictures: { idea: string; title: string; picture: number }[]; covers: { idea: string; cover: Cover }[]; /** Lo publicado y sus cifras, leído por él en las redes. */ figures: Figures };
 /** Lo que un bot deja en lo que dice, ya comprobado. `from` da a cada cosa siempre el mismo id: leído dos veces, sigue siendo una. */
 export function offered(said: string, from: { id: string; bot: string; at: number }, data: Pick<Data, 'pieces' | 'comments' | 'kit'> & Partial<Pick<Data, 'ideas'>>, focus?: string): Offered {
-	const out: Offered = { hooks: [], proposals: [], looks: [], saves: [], pictures: [], covers: [] };
+	const out: Offered = { hooks: [], proposals: [], looks: [], saves: [], pictures: [], covers: [], figures: { posts: [], crowd: [] } };
 	const nth = (value: unknown) => (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 20 ? Number(value) : undefined);
 	const covered = (it: Loose, had?: Cover): Cover | undefined => {
 		const pose = it.letra === 'abajo' || it.letra === 'cerca' ? (it.letra as Pose) : undefined;
@@ -227,6 +243,11 @@ export function offered(said: string, from: { id: string; bot: string; at: numbe
 				if (idea && picture) out.pictures.push({ idea: idea.id, title: idea.title, picture });
 			}
 			if (one.hace === 'red' && netIn(one.red) && text(one.encargo, 1500)) out.proposals.push({ ...base, does: 'red', net: netIn(one.red)!, ask: text(one.encargo, 1500) });
+			if (one.hace === 'cifras') {
+				const { posts, crowd } = figuresIn(one);
+				out.figures.posts.push(...posts);
+				out.figures.crowd.push(...crowd);
+			}
 			if (one.hace === 'mirar' && Array.isArray(one.recursos)) out.looks.push(...one.recursos.flatMap((id) => (typeof id === 'string' && id.length >= 8 ? [id.slice(0, 40)] : [])).slice(0, 8));
 			if (one.hace === 'recurso') out.saves.push({ file: nth(one.archivo) ?? 1, name: text(one.nombre, 80), about: text(one.para, 200) });
 			if (one.hace === 'tarea' && text(one.tarea, 140)) out.proposals.push({ ...base, does: 'tarea', task: text(one.tarea, 140), due: when(one.fecha) ?? new Date().setHours(17, 0, 0, 0), ...(piece && one.pieza !== undefined && { piece: piece.id }) });

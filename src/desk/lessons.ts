@@ -49,5 +49,5 @@ export function monthOf(posts: Post[], today = new Date()): Month {
 	const views = (all: Post[]) => all.reduce((sum, one) => sum + one.stats!.views, 0);
 	const [now, before] = [views(mine), views(theirs)];
 	const by = before ? now / before - 1 : 0;
-	return { now, before, many: mine.length, follows: mine.reduce((sum, one) => sum + one.stats!.follows, 0), by: Math.abs(by), ...(before && now && { going: Math.abs(by) < 0.05 ? 'igual' : by > 0 ? 'mejor' : 'peor' }) };
+	return { now, before, many: mine.length, follows: mine.reduce((sum, one) => sum + (one.stats!.follows ?? 0), 0), by: Math.abs(by), ...(before && now && { going: Math.abs(by) < 0.05 ? 'igual' : by > 0 ? 'mejor' : 'peor' }) };
 }

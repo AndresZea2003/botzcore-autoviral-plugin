@@ -2,13 +2,16 @@
 	import { Blank, Button, Columns, Select } from '@botzcore/ui';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import PencilLine from '@lucide/svelte/icons/pencil-line';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import Repeat from '@lucide/svelte/icons/repeat-2';
 	import Clapperboard from '@lucide/svelte/icons/clapperboard';
 	import { desk } from '../desk/desk.svelte';
+	import { crowdOf } from '../desk/figures';
 	import { bestOpening, bestSeries, hoursOf, strongest } from '../desk/lessons';
-	import { brief, count, date, hour, oclock, plural, share, times } from '../desk/said';
+	import { brief, count, date, moment, hour, oclock, plural, share, times } from '../desk/said';
 	import { nets, type Net } from '../desk/types';
 	import Cover from '../ui/Cover.svelte';
+	import Face from '../ui/Face.svelte';
 	import Growth from '../ui/Growth.svelte';
 	import Head from '../ui/Head.svelte';
 	import Month from '../ui/Month.svelte';
@@ -41,9 +44,24 @@
 	const used = $derived(nets.filter((one) => desk.data.posts.some((it) => it.net === one.value && it.stats)));
 	const table = $derived(used.map(({ value }) => {
 		const posts = desk.data.posts.filter((one) => one.net === value && one.stats);
-		const sum = (key: 'views' | 'saves' | 'follows') => posts.reduce((all, one) => all + one.stats![key], 0);
-		return { net: value, many: posts.length, views: sum('views'), saves: sum('saves'), follows: sum('follows'), kept: mean(posts.flatMap((one) => one.stats!.kept ?? [])) };
+		const sum = (key: 'views' | 'likes' | 'comments' | 'shares' | 'saves' | 'follows') => {
+			const known = posts.flatMap((one) => one.stats![key] ?? []);
+			return known.length ? known.reduce((a, b) => a + b, 0) : undefined;
+		};
+		return { net: value, views: sum('views') ?? 0, cells: [sum('views'), sum('likes'), sum('comments'), sum('shares'), sum('saves'), sum('follows')], kept: mean(posts.flatMap((one) => one.stats!.kept ?? [])) };
 	}).sort((a, b) => b.views - a.views));
+	const crowd = $derived(crowdOf(desk.data, desk.now));
+	/** Quien saca ideas de las cifras: el que mira los resultados o, si no hay, el que las tiene. */
+	const thinker = $derived(desk.who('analista') ?? desk.who('estratega') ?? desk.bots.find((one) => one.area === 'resultados' && !one.paused) ?? desk.who('guionista') ?? desk.bots.find((one) => !one.paused));
+	function think() {
+		if (!thinker) {
+			shell.craft = 'analista';
+			shell.making = 'bot';
+			return;
+		}
+		void desk.ask(thinker.id, 'Mira las cifras de lo publicado y proponme tres ideas para lo próximo. Dime en qué cifras te apoyas.');
+		void goto(`/equipo?con=${thinker.id}`);
+	}
 	function again(piece: string) {
 		const id = desk.repeat(piece);
 		if (id) void goto(`/estudio?pieza=${id}`);
@@ -73,13 +91,18 @@
 	<div class="page">
 		<Head title="Resultados" group="Publicar" />
 		{#if !all.length}
-			<div class="sheet none"><Blank title="Todavía no hay cifras">Anota las de lo que publicaste, o entra en «Tus redes» y que un bot las traiga. Aquí verás qué vale la pena repetir.{#snippet actions()}{#if !desk.out.length}<Button look="primary" label="Ir al calendario" href={to('/calendario')} />{/if}{/snippet}</Blank></div>
+			<div class="sheet none"><Blank title="Todavía no hay cifras">Anota las de lo que publicaste, entra en «Tus redes» o pídele a un bot que las lea. Aquí verás qué vale la pena repetir.{#snippet actions()}{#if !desk.out.length}<Button look="primary" label="Ir al calendario" href={to('/calendario')} />{/if}{/snippet}</Blank></div>
 			{#if desk.out.length}{@render missing()}{/if}
 			<Growth />
 		{:else}
 			<Month />
 			<Growth />
 			{@render missing()}
+			<section class="sheet next" aria-labelledby="siguiente">
+				{#if thinker}<Face who={thinker.id} size={40} />{/if}
+				<div><h2 class="part-title" id="siguiente">Qué hacer después</h2><p class="quiet">{thinker ? `${thinker.name} mira tus cifras y te propone tres ideas.` : 'Un bot mira tus cifras y te propone tres ideas.'}</p></div>
+				<Button look="bordered" icon={Lightbulb} label={thinker ? 'Pedir ideas' : 'Crear un analista'} onclick={think} />
+			</section>
 			{#if series || strong || opening}<section aria-label="Qué repetir">
 				<ul class="thirds">
 					{#if series}
@@ -127,7 +150,7 @@
 				{#if posts.more}<div class="rest"><Button size="small" label="Ver más" onclick={posts.grow} /></div>{/if}
 			</section>
 
-			<div class="halves">
+			<div class={{ halves: crowd.length }}>
 				<section class="sheet part" aria-labelledby="horas">
 					<header>
 						<div><h2 class="part-title" id="horas">A qué hora te ven más</h2>{#if top?.many === 1}<p class="quiet">Lo de las {at(top.hour)} fue una sola vez</p>{/if}</div>
@@ -140,14 +163,21 @@
 						said={brief}
 					/></div>
 				</section>
-				<section class="sheet part" aria-labelledby="redes">
-					<header><div><h2 class="part-title" id="redes">En cada red</h2></div></header>
-					<div class="wide"><table>
-						<thead><tr><th scope="col">Red</th><th scope="col">Vistas</th><th scope="col">Guardados</th><th scope="col">Nuevos</th><th scope="col">Se ve</th></tr></thead>
-						<tbody class="figures">{#each table as one (one.net)}<tr><th scope="row"><span><NetMark net={one.net} size={20} />{one.net}</span></th><td>{brief(one.views)}</td><td>{brief(one.saves)}</td><td>{brief(one.follows)}</td><td>{one.kept === undefined ? '–' : share(one.kept)}</td></tr>{/each}</tbody>
-					</table></div>
-				</section>
+				{#if crowd.length}
+					<section class="sheet part" aria-labelledby="siguen">
+						<header><div><h2 class="part-title" id="siguen">Quienes te siguen</h2><p class="quiet">Leído {moment(Math.max(...crowd.map((one) => one.at))).toLowerCase()}</p></div></header>
+						<ul class="crowd">{#each crowd as one (one.net)}<li><NetMark net={one.net} size={24} /><span class="cut">{one.net}</span><strong class="figures">{count(one.many)}</strong>{#if one.gained}<span class="figures quiet" title="En los últimos días">{one.gained > 0 ? '+' : '−'}{brief(Math.abs(one.gained))}</span>{/if}</li>{/each}</ul>
+					</section>
+				{/if}
 			</div>
+			<section class="sheet part" aria-labelledby="redes">
+				<header><div><h2 class="part-title" id="redes">En cada red</h2></div></header>
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<div class="wide" tabindex="0" role="region" aria-labelledby="redes"><table>
+					<thead><tr><th scope="col">Red</th>{#each ['Vistas', 'Me gusta', 'Comentarios', 'Compartidos', 'Guardados', 'Nuevos', 'Se ve'] as name (name)}<th scope="col">{name}</th>{/each}</tr></thead>
+					<tbody class="figures">{#each table as one (one.net)}<tr><th scope="row"><span><NetMark net={one.net} size={20} />{one.net}</span></th>{#each one.cells as cell, nth (nth)}<td>{cell === undefined ? '–' : brief(cell)}</td>{/each}<td>{one.kept === undefined ? '–' : share(one.kept)}</td></tr>{/each}</tbody>
+				</table></div>
+			</section>
 		{/if}
 	</div>
 </div>
@@ -163,6 +193,7 @@
 		margin-bottom: 1rem;
 	}
 	section + section,
+	div + section,
 	.halves {
 		margin-top: 1rem;
 	}
@@ -289,8 +320,37 @@
 	.hours {
 		padding: 0.5rem 1.25rem 1rem;
 	}
+	div > .part:only-child {
+		margin-top: 1rem;
+	}
+	.next {
+		display: flex;
+		align-items: center;
+		gap: 0.875rem;
+		padding: 1rem 1.25rem;
+
+		& > div {
+			flex: 1;
+			min-width: 0;
+		}
+	}
+	.crowd li {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		gap: 0.75rem;
+		align-items: center;
+		min-height: 2.75rem;
+		padding-inline: 0.75rem;
+		font-size: 0.875rem;
+	}
 	.wide {
 		overflow-x: auto;
+		border-radius: var(--round-sm);
+
+		&:focus-visible {
+			outline: 2px solid var(--color-ink);
+			outline-offset: -2px;
+		}
 	}
 	table {
 		width: 100%;
@@ -301,6 +361,7 @@
 		padding: 0.625rem 0.75rem;
 		font-weight: 450;
 		text-align: right;
+		white-space: nowrap;
 
 		&:first-child {
 			text-align: left;
@@ -340,6 +401,20 @@
 		.why {
 			font-size: 1rem;
 			line-height: 1.4375rem;
+		}
+		.next {
+			flex-wrap: wrap;
+
+			& > :global(.settings-button) {
+				justify-content: center;
+				width: 100%;
+			}
+		}
+		/* La red no se va al deslizar la tabla. */
+		tr > :first-child {
+			position: sticky;
+			left: 0;
+			background-color: var(--color-card);
 		}
 		.part > header {
 			flex-wrap: wrap;
