@@ -504,6 +504,14 @@ class Desk {
 			else one.trail = undefined;
 		});
 	}
+	/** Dónde está algo publicado. Con enlace nuevo, se vuelve a buscar su miniatura. */
+	linkTo(id: string, link?: string) {
+		const one = this.post(id);
+		if (!one || one.link === link) return;
+		one.link = link;
+		const piece = this.piece(one.piece);
+		if (piece) piece.sought = undefined;
+	}
 	/** Lo que un bot leyó en las redes: pone al día lo que ya se tenía y apunta lo que se publicó por fuera. No pide permiso, que no cambia nada de nadie. */
 	#reckon(bot: string, from: string, at: number, { posts, crowd }: Figures) {
 		let [added, known] = [0, 0];
@@ -527,7 +535,7 @@ class Desk {
 				post.at = Math.min(one.at ?? post.at, at);
 				if (piece && !this.data.posts.some((it) => it.piece === piece.id && !it.done)) piece.out = true;
 			}
-			if (one.link) post.link = one.link;
+			if (one.link) this.linkTo(post.id, one.link);
 			measure(post, one.stats, at);
 		}
 		// Lo leído no se vuelve a leer: deshacer lo de antes se lo llevaría.

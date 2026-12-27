@@ -101,7 +101,7 @@ export function compose(text: string, data: Data, bot: Pick<Bot, 'does'> & { id?
 	if (mark.note) lines.push('La persona te mandó una nota de voz, que va adjunta: óyela y contesta a lo que dice, sin contarle que la oíste. Aunque solo contestes, deja siempre en ese bloque lo que dice: ella no lo ve. Si no puedes oírla, dilo y pídele que lo escriba.');
 	if (mark.pictured) lines.push('Quiere ver cada idea en una imagen. Pon «portada» en todas. Y si tienes una herramienta para generar imágenes, genera además una por idea, vertical, sin letras y en el mismo orden, y pon en «imagen» su número; si no la tienes, no pongas «imagen» ni lo comentes.');
 	lines.push(...more);
-	lines.push(`Si miraste en las redes cómo va lo publicado, déjalo apuntado en ese mismo bloque, también lo que no salió de aquí; no pide permiso: ${reading}. ${honest} En «cuentas», los que siguen al canal en total.`);
+	lines.push(`Si miraste en las redes cómo va lo publicado, déjalo apuntado en ese mismo bloque, también lo que no salió de aquí; no pide permiso: ${reading}. ${honest} En «cuentas», los que siguen al canal en total, en cada red donde publica. El «enlace» de cada publicación hace falta siempre: sin él no se ve su miniatura ni se puede reproducir.`);
 	lines.push(...folder(data, bot.id));
 	if (mark.spoken) lines.push('Esto es una llamada: lo que contestes se dice en voz alta. Contesta en una o dos frases, hablando, sin listas, símbolos ni enlaces.');
 	const brand = brandOf(kit);

@@ -16,7 +16,7 @@
 	import { desk } from '../desk/desk.svelte';
 	import { crowdOf } from '../desk/figures';
 	import { brief, count, date, moment, times } from '../desk/said';
-	import { nets, stageName } from '../desk/types';
+	import { nets, stageName, type Net } from '../desk/types';
 	import Face from '../ui/Face.svelte';
 	import NetMark from '../ui/NetMark.svelte';
 	import { Few } from '../ui/few.svelte';
@@ -27,12 +27,23 @@
 
 	// El canal como lo vería quien lo sigue: quién es, sus cifras y sus videos en cuadrícula. En el teléfono, además, los accesos a lo
 	// que no cabe en la barra de abajo.
-	const used = $derived(nets.filter((one) => desk.accountOf(one.value)));
-	const handle = $derived(used.length ? desk.accountOf(used[0].value) : undefined);
-	const views = $derived(desk.outcomes.reduce((all, one) => all + one.views, 0));
+	/** Las redes del canal: donde tiene cuenta puesta o algo publicado, con lo que se le ha visto en cada una. La más vista, primero. */
+	const used = $derived(
+		nets.flatMap(({ value: net }) => {
+			const posts = desk.data.posts.filter((one) => one.done && one.net === net);
+			if (!posts.length && !desk.accountOf(net)) return [];
+			const read = posts.filter((one) => one.stats);
+			return [{ net, many: posts.length, views: read.length ? read.reduce((all, one) => all + one.stats!.views, 0) : undefined }];
+		}).sort((a, b) => (b.views ?? -1) - (a.views ?? -1))
+	);
+	const handle = $derived(used.map((one) => desk.accountOf(one.net)).find(Boolean));
+	/** Solo lo de una red, si se elige. */
+	let picked = $state<Net>();
+	const only = $derived(used.find((one) => one.net === picked));
+	const views = $derived(only ? only.views : desk.outcomes.length ? desk.outcomes.reduce((all, one) => all + one.views, 0) : undefined);
 	/** Cuántos siguen al canal en todas sus redes. Si ningún bot lo leyó, los que trajo lo publicado, si se sabe. */
-	const crowd = $derived(crowdOf(desk.data, desk.now));
-	const won = $derived(desk.data.posts.flatMap((one) => one.stats?.follows ?? []));
+	const crowd = $derived(crowdOf(desk.data, desk.now).filter((one) => !only || one.net === only.net));
+	const won = $derived(desk.data.posts.flatMap((one) => ((!only || one.net === only.net) && one.stats?.follows) || []));
 	let lost = $state<string>();
 
 	type Tab = 'publicados' | 'vistos' | 'programados' | 'marcha';
@@ -45,7 +56,14 @@
 		{ value: 'programados' as Tab, label: 'Programados', many: planned.length },
 		{ value: 'marcha' as Tab, label: 'En marcha', many: making.length }
 	]);
-	const out = $derived(desk.out.map((one) => ({ ...one, fate: desk.outcomeOf(one.piece.id) })).sort((a, b) => (tab === 'vistos' ? (b.fate?.views ?? 0) - (a.fate?.views ?? 0) : b.at - a.at)));
+	const out = $derived(
+		desk.out.flatMap((one) => {
+			const post = only && desk.postsOf(one.piece.id).find((it) => it.done && it.net === only.net);
+			if (only && !post) return [];
+			const fate = desk.outcomeOf(one.piece.id);
+			return [{ piece: one.piece, at: post ? post.at : one.at, views: post ? post.stats?.views : fate?.views, times: post ? undefined : fate?.times }];
+		}).sort((a, b) => (tab === 'vistos' ? (b.views ?? 0) - (a.views ?? 0) : b.at - a.at))
+	);
 	const doing = $derived(tab === 'programados' ? planned : making);
 	const [videos, ongoing] = [new Few(() => out, 30), new Few(() => doing, 30)];
 	const firstOf = (piece: string) => Math.min(...desk.comingOf(piece).map((one) => one.at));
@@ -67,11 +85,11 @@
 				<h1 class:page-title={!shell.phone.current} aria-label={desk.name}><input aria-label="Cómo se llama tu canal" placeholder="Ponle nombre a tu canal" maxlength={60} autocomplete="off" spellcheck="false" bind:value={desk.data.name} /></h1>
 				{#if handle}<p class="quiet">{handle}</p>{/if}
 				{#if desk.data.kit.promise}<p class="promise clamp2">{desk.data.kit.promise}</p>{/if}
-				{#if used.length}<p class="used">{#each used as one (one.value)}<NetMark net={one.value} size={22} />{/each}</p>{/if}
+				{#if used.length}<div class="used" role="group" aria-label="De qué red">{#each used as one (one.net)}<button type="button" class="toggle" aria-pressed={only?.net === one.net} title={only?.net === one.net ? 'Ver todas las redes' : `Ver solo ${one.net}`} onclick={() => (picked = only?.net === one.net ? undefined : one.net)}><NetMark net={one.net} size={shell.phone.current ? 26 : 22} /><span class="figures">{one.views === undefined ? '–' : brief(one.views)}</span></button>{/each}</div>{/if}
 			</div>
 			<dl class="figures">
-				<div><dt>Publicadas</dt><dd>{count(desk.out.length)}</dd></div>
-				<div><dt>Vistas</dt><dd>{desk.outcomes.length ? brief(views) : '–'}</dd></div>
+				<div><dt>Publicadas</dt><dd>{count(only ? only.many : desk.out.length)}</dd></div>
+				<div><dt>Vistas</dt><dd>{views === undefined ? '–' : brief(views)}</dd></div>
 				{#if crowd.length}<div><dt>Te siguen</dt><dd>{brief(crowd.reduce((all, one) => all + one.many, 0))}</dd></div>
 				{:else}<div><dt>Nuevos</dt><dd>{won.length ? brief(won.reduce((all, one) => all + one, 0)) : '–'}</dd></div>{/if}
 			</dl>
@@ -100,7 +118,7 @@
 			{#if out.length}
 				<ul class="videos">
 					{#each videos.list as one (one.piece.id)}
-						<li><button type="button" class="video" onclick={() => shell.show(one.piece.id)}><span class="cover"><Thumb piece={one.piece} tall views={one.fate?.views} /></span><strong class="clamp2">{one.piece.title}</strong><span class="quiet figures">{date(one.at)}{one.fate ? `, ${times(one.fate.times)} lo normal` : ''}</span></button></li>
+						<li><button type="button" class="video" onclick={() => shell.show(one.piece.id, only?.net)}><span class="cover"><Thumb piece={one.piece} tall views={one.views} /></span><strong class="clamp2">{one.piece.title}</strong><span class="quiet figures">{date(one.at)}{one.times === undefined ? '' : `, ${times(one.times)} lo normal`}</span></button></li>
 					{/each}
 				</ul>
 				<More of={videos} />
@@ -159,8 +177,19 @@
 	}
 	.used {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.375rem;
-		margin-top: 0.375rem;
+		margin-top: 0.5rem;
+
+		/* Aquí dicen dónde está el canal: van siempre con su color. */
+		& > button {
+			color: var(--color-ink);
+
+			& > :global(*) {
+				opacity: 1 !important;
+				filter: none !important;
+			}
+		}
 	}
 	dl {
 		display: flex;
@@ -244,6 +273,28 @@
 		.who {
 			justify-items: center;
 			padding: 0;
+		}
+		/* Todas en una fila, con su cifra debajo. */
+		.used {
+			display: grid;
+			grid-auto-columns: minmax(0, 5.5rem);
+			grid-auto-flow: column;
+			justify-content: center;
+			gap: 0.25rem;
+			width: 100%;
+
+			& > button {
+				flex-direction: column;
+				gap: 0.25rem;
+				padding: 0.5rem 0.25rem;
+				border-radius: var(--round-md, 0.75rem);
+				box-shadow: none;
+				font-size: 0.8125rem;
+
+				&[aria-pressed='true'] {
+					background-color: color-mix(in oklab, var(--color-ink) 9%, transparent);
+				}
+			}
 		}
 		dl {
 			gap: 0;

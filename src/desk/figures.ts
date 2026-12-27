@@ -40,6 +40,28 @@ export const tubeShots = (id: string) => ['oardefault', 'oar2', 'maxresdefault',
 /** La cuenta que va escrita en un enlace, si va. */
 export const handleIn = (link: string) => new URL(link).pathname.match(/^\/(@[\w.-]{2,40})(?:\/|$)/)?.[1];
 
+/**
+ * Dónde se ve un video sin salir de Autoviral: en el reproductor que su red da para otras páginas. X y Threads no dan uno, y de una foto no
+ * hay nada que reproducir. `page`, si lo que da es la publicación entera, que pide más sitio.
+ */
+export function playerOf({ net, link }: Pick<Post, 'net' | 'link'>): { src: string; page?: boolean } | undefined {
+	if (!link || !linkOf(net, link)) return;
+	const path = new URL(link).pathname;
+	if (net === 'YouTube') {
+		const id = tubeOf(link);
+		return id ? { src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0` } : undefined;
+	}
+	if (net === 'TikTok') {
+		const id = path.match(/\/video\/(\d{5,30})(?:\/|$)/)?.[1];
+		return id ? { src: `https://www.tiktok.com/player/v1/${id}?autoplay=1&description=0&music_info=0&rel=0` } : undefined;
+	}
+	if (net === 'Instagram') {
+		const code = path.match(/\/(?:reels?|tv)\/([\w-]{5,40})(?:\/|$)/)?.[1];
+		return code ? { src: `https://www.instagram.com/reel/${code}/embed/`, page: true } : undefined;
+	}
+	if (net === 'Facebook' && (/\/(?:reel|videos)\/|^\/watch/.test(path) || link.startsWith('https://fb.watch/'))) return { src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(link)}&show_text=false&autoplay=true` };
+}
+
 const plain = (title: string) => title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 const whole = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1e12 ? Math.round(value) : undefined);
@@ -95,6 +117,24 @@ export function matching(one: Figure, data: Pick<Data, 'posts' | 'pieces'>): Pos
 }
 /** La pieza de la que es algo que aún no se tenía en esa red. */
 export const pieceOf = (one: Figure, data: Pick<Data, 'pieces'>) => (one.post && data.pieces.find((it) => it.id.startsWith(one.post!))) || (one.title ? data.pieces.find((it) => plain(it.title) === plain(one.title)) : undefined);
+/**
+ * El enlace de lo que se publicó y se apuntó sin él, buscado en la lista de videos que la red enseña del canal: por su título, entero o con lo
+ * que la red le cuelgue detrás (etiquetas, sobre todo). Si dos se parecen igual, ninguno: mejor sin enlace que con el de otro.
+ */
+export function paired(videos: { link: string; title: string }[], net: Net, data: Pick<Data, 'posts' | 'pieces'>): { post: Post; link: string }[] {
+	const taken = new Set(data.posts.flatMap((one) => (one.net === net && one.link ? keyOf(one.link) : [])));
+	const free = videos.flatMap((one) => {
+		const link = linkOf(net, one.link);
+		return link && !taken.has(keyOf(link)) ? [{ link, words: plain(one.title) }] : [];
+	});
+	return data.posts.filter((one) => one.done && one.net === net && !one.link).flatMap((post) => {
+		const title = plain(data.pieces.find((one) => one.id === post.piece)?.title ?? '');
+		if (!title) return [];
+		const same = free.filter((one) => one.words === title);
+		const found = same.length ? same : title.length >= 12 ? free.filter((one) => one.words.startsWith(`${title} `) || (one.words.length >= 12 && title.startsWith(`${one.words} `))) : [];
+		return found.length === 1 ? [{ post, link: found[0].link }] : [];
+	});
+}
 /** Un id que sale siempre igual de lo mismo, y distinto desde el principio: leído en dos equipos, sigue siendo una sola cosa. */
 export function steady(from: string): string {
 	const spin = (seed: number) => [...from].reduce((all, one) => Math.imul(all ^ one.codePointAt(0)!, 16777619) >>> 0, seed).toString(16).padStart(8, '0');

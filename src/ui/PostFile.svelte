@@ -5,18 +5,25 @@
 	import Team from '@lucide/svelte/icons/bot-message-square';
 	import X from '@lucide/svelte/icons/x';
 	import { desk } from '../desk/desk.svelte';
-	import { green, pulseOf } from '../desk/figures';
+	import { green, playerOf, pulseOf } from '../desk/figures';
 	import { brief, count, moment, plural, share, stop, times } from '../desk/said';
 	import type { Net, Piece } from '../desk/types';
 	import Cover from './Cover.svelte';
 	import NetMark from './NetMark.svelte';
+	import Player from './Player.svelte';
 	import { shell } from './shell.svelte';
 	import { at, goto } from '../shell/route.svelte';
 
 	// Cómo le fue a algo publicado: frente a lo normal del canal, en cada red, y hasta dónde se ve. Y lo que se hace con ello.
-	let { piece, onshut }: { piece: Piece; onshut: () => void } = $props();
+	let { piece, net, onshut }: { piece: Piece; /** En qué red se estaba mirando. */ net?: Net; onshut: () => void } = $props();
 	const one = $derived(desk.outcomeOf(piece.id));
-	let picked = $state<Net>();
+	// svelte-ignore state_referenced_locally
+	let picked = $state(net);
+	/** Donde se reproduce: en la red elegida o, si esa no puede, en la primera que sí. */
+	const played = $derived.by(() => {
+		const all = desk.postsOf(piece.id).filter((it) => it.done && playerOf(it));
+		return all.find((it) => it.net === (picked ?? post?.net)) ?? all[0];
+	});
 	const post = $derived(one?.posts.find((it) => it.net === picked) ?? one?.posts[0]);
 	const pulse = $derived(post && pulseOf(post));
 	const figures = $derived.by(() => {
@@ -30,11 +37,12 @@
 </script>
 
 <div class="file-head">
-	<span class="art"><Cover cover={piece.cover} /></span>
+	{#if !played}<span class="art"><Cover cover={piece.cover} /></span>{/if}
 	<div class="file-name"><h2>{piece.title}</h2><p class="quiet">{piece.series ?? 'Suelta'}{one ? `. ${stop(`Salió ${moment(one.at).toLowerCase()}`)}` : ''}</p></div>
 	<ToolButton label="Cerrar la ficha" icon={X} title="Cerrar" onclick={onshut} />
 </div>
 <div class="file-body">
+	{#if played}<Player {piece} post={played} />{/if}
 	{#if one && post?.stats}
 		<p class="much"><strong class="figures">{times(one.times)}</strong><span>lo normal. {verdict}</span></p>
 		<div class="acts">

@@ -1,7 +1,7 @@
 import { heart } from '../shell/heart.svelte';
 import { motor } from '../shell/motor.svelte';
 import { desk } from './desk.svelte';
-import { handleIn, tubeOf, tubeShots } from './figures';
+import { handleIn, paired, tubeOf, tubeShots } from './figures';
 import { keep } from './files';
 import type { Net, Piece, Post } from './types';
 
@@ -39,16 +39,16 @@ async function told(net: Net, link: string): Promise<Told> {
 		return {};
 	}
 }
-type Sight = { name?: string; image?: string; banner?: string };
-const sight = (net: Net, link: string) => motor.ask<Sight>('sight', { net, link }, 60_000).catch((): Sight => ({}));
+type Sight = { name?: string; image?: string; banner?: string; videos?: { link: string; title: string }[] };
+/** Lo que cualquiera ve en una página. `list`, si se buscan los videos de un canal. */
+const sight = (net: Net, link: string, list = false) => motor.ask<Sight>('sight', { net, link, ...(list && { list }) }, 60_000).catch((): Sight => ({}));
 
-/** La miniatura con que salió en una red. `left` son las visitas que quedan. */
-async function shotOf(post: Post, left: { visits: number }): Promise<Blob | undefined> {
+/** La miniatura con que salió en una red. La de YouTube no caduca: se queda su dirección, que no ocupa. Las otras sí, y se guardan. `left` son las visitas que quedan. */
+async function shotOf(post: Post, left: { visits: number }): Promise<Blob | string | undefined> {
 	const link = post.link!;
 	const tube = post.net === 'YouTube' ? tubeOf(link) : undefined;
 	for (const url of tube ? tubeShots(tube) : []) {
-		const got = await image(url);
-		if (got) return got;
+		if (await image(url)) return url;
 	}
 	const open = post.net === 'TikTok' ? await image((await told('TikTok', link)).thumbnail_url) : undefined;
 	if (open || tube || left.visits < 1) return open;
@@ -61,17 +61,43 @@ const bare = (one: Piece) => !!one.out && !one.cover.photo && one.cover.real !==
 
 async function pieces(left: { visits: number }) {
 	for (const { piece } of desk.out.filter((one) => bare(one.piece)).slice(0, most)) {
-		if (desk.data.photos.length >= most) return;
 		let got: string | undefined;
 		for (const post of linked(piece.id)) {
 			const file = await shotOf(post, left);
-			got = file && (await keep(file).catch(() => undefined));
+			if (typeof file === 'string') got = file;
+			else if (file && desk.data.photos.length < most) got = await keep(file).catch(() => undefined);
 			if (got) break;
 		}
 		const now = desk.piece(piece.id);
 		if (!now) continue;
 		if (got && !now.cover.photo) now.cover = { ...now.cover, photo: got, real: true };
 		else if (!got) now.sought = Date.now();
+	}
+}
+
+/** Los sitios donde cada red enseña a cualquiera los videos de un canal. Las demás piden entrar. */
+const shelves: Partial<Record<Net, (handle: string) => string[]>> = {
+	YouTube: (handle) => [`https://www.youtube.com/${handle}/shorts`, `https://www.youtube.com/${handle}/videos`],
+	TikTok: (handle) => [`https://www.tiktok.com/${handle}`]
+};
+const looked = 'autoviral:enlaces';
+/** Busca el enlace de lo que se apuntó sin él: hace falta para su miniatura y para reproducirlo. Lo que no salga, cada tantas horas. */
+async function links(left: { visits: number }) {
+	for (const net of Object.keys(shelves) as Net[]) {
+		const loose = () => desk.data.posts.filter((one) => one.done && one.net === net && !one.link);
+		const handle = desk.accountOf(net)?.replace(/^@?/, '@');
+		if (!loose().length || !handle || !/^@[\w.-]{2,40}$/.test(handle)) continue;
+		const key = `${looked}:${desk.data.id}:${net}`;
+		// Si se apuntó algo más desde la última vez, no se espera.
+		const [many, at] = (localStorage.getItem(key) ?? '').split(' ').map(Number);
+		if (at && many >= loose().length && Date.now() - at < 6 * 3_600_000) continue;
+		for (const home of shelves[net]!(handle)) {
+			if (left.visits < 1 || !loose().length) break;
+			left.visits--;
+			const { videos = [] } = await sight(net, home, true);
+			for (const { post, link } of paired(videos, net, desk.data)) desk.linkTo(post.id, link);
+		}
+		localStorage.setItem(key, `${loose().length} ${Date.now()}`);
 	}
 }
 
@@ -85,6 +111,8 @@ async function channel(left: { visits: number }) {
 	const who = tube ? await told('YouTube', tube.link!) : {};
 	const homes: [Net, string][] = [];
 	if (who.author_url?.startsWith('https://www.youtube.com/')) homes.push(['YouTube', who.author_url]);
+	const gram = posts.find((one) => one.net === 'Instagram' && !desk.accountOf('Instagram'))?.link?.match(/^https:\/\/www\.instagram\.com\/([\w.]{2,30})\/reel\//)?.[1];
+	if (gram) desk.setAccount('Instagram', `@${gram}`);
 	const tok = tik && handleIn(tik.link!);
 	if (tok) homes.push(['TikTok', `https://www.tiktok.com/${tok}`]);
 	for (const [net, home] of homes) {
@@ -112,12 +140,12 @@ export async function portray() {
 	if (busy || desk.phase !== 'ready' || heart.link !== 'open' || document.visibilityState !== 'visible') return;
 	busy = true;
 	const left = { visits };
-	const all = async () => (await channel(left), await pieces(left));
+	const all = async () => (await channel(left), await links(left), await pieces(left));
 	try {
 		await (navigator.locks ? navigator.locks.request('autoviral:retratos', { ifAvailable: true }, (mine) => (mine ? all() : undefined)) : all());
 	} finally {
 		busy = false;
 	}
 }
-/** Lo que hace que valga la pena mirar otra vez: cuánto hay publicado con enlace. */
-export const missing = () => desk.data.posts.filter((one) => one.done && one.link).length;
+/** Lo que hace que valga la pena mirar otra vez: cuánto hay publicado, y cuánto de ello con enlace. */
+export const missing = () => desk.data.posts.reduce((all, one) => all + (one.done ? (one.link ? 1001 : 1) : 0), 0);

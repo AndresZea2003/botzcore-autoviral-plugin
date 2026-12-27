@@ -38,7 +38,7 @@
 		<div class="scrim" transition:fade={eased(200)} onclick={shut}></div>
 	{/if}
 	<aside bind:this={panel} class={['side', beside.current ? 'sheet' : 'floating']} tabindex="-1" aria-label={shown?.title} transition:fly={shell.phone.current ? { x: '100%', opacity: 1, ...eased(340) } : { x: 16, ...eased(240) }}>
-		{#if shown}{#key shown.id}<PostFile piece={shown} onshut={shut} />{/key}{/if}
+		{#if shown}{#key shown.id}<PostFile piece={shown} net={shell.seenIn} onshut={shut} />{/key}{/if}
 	</aside>
 {/if}
 

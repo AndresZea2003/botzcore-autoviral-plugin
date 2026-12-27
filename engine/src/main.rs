@@ -16,7 +16,7 @@
 //!   step {profile, errand, steps}       lo que el bot pide hacer; se para en lo que haya que preguntar
 //!   yes, no {profile, errand}           lo que la persona contestó
 //!   end {profile, errand}
-//!   sight {net, link}                 la miniatura, la foto y el banner de una página pública, en un navegador aparte y sin sesión
+//!   sight {net, link, list?}          la miniatura, la foto, el banner y los videos de una página pública, en un navegador aparte y sin sesión
 //!   keep, give, drop {profile, id}    los archivos de la carpeta de recursos (shelf.rs)
 //!
 //! Lo que no se pudo se contesta como `{wrong: "…"}`, en palabras para la persona.
@@ -118,7 +118,7 @@ impl App {
         match does {
             "sight" => {
                 let to = net()?.leads(said["link"].as_str().unwrap_or_default())?;
-                self.sight(to.as_str()).await
+                self.sight(to.as_str(), said["list"] == true).await
             }
             "keep" => shelf::keep(&self.folder, profile, said),
             "give" => shelf::give(&self.folder, profile, said),
@@ -255,7 +255,8 @@ impl App {
     }
 
     /// Lo que una página pública enseña de sí. Nunca con las sesiones de la persona: es otro navegador, con su carpeta recién hecha.
-    async fn sight(&self, to: &str) -> Result<Value, String> {
+    /// Lo que cualquiera ve en una página. `list`, si lo que se busca son los videos de un canal, que tardan más en salir que su foto.
+    async fn sight(&self, to: &str, list: bool) -> Result<Value, String> {
         let _turn = self.sight.lock().await;
         let home = browser::home(&self.folder, "mirarpublico");
         let _ = std::fs::remove_dir_all(&home);
@@ -266,7 +267,8 @@ impl App {
             for _ in 0..6 {
                 browser.settle().await;
                 seen = browser.evaluated(include_str!("sight.js")).await.unwrap_or_default();
-                if seen["image"].as_str().is_some_and(|image| image.starts_with("https://")) {
+                let found = if list { seen["videos"].as_array().is_some_and(|all| !all.is_empty()) } else { seen["image"].as_str().is_some_and(|image| image.starts_with("https://")) };
+                if found {
                     break;
                 }
             }

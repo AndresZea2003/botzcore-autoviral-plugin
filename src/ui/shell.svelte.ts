@@ -140,7 +140,10 @@ class Shell {
 		return page.url.searchParams.get('salida');
 	}
 	/** Abre la ficha de algo publicado, o la cierra. Lo que hubiera en la dirección sigue ahí detrás. */
-	show(piece?: string) {
+	/** En qué red se estaba mirando lo que se abrió. */
+	seenIn = $state.raw<Net>();
+	show(piece?: string, net?: Net) {
+		if (piece) this.seenIn = net;
 		const asked = new URLSearchParams(page.url.search);
 		if (piece) asked.set('salida', piece);
 		else asked.delete('salida');
